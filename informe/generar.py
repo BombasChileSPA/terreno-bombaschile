@@ -526,7 +526,7 @@ def historial(sec, ruta_ant, d, n, res, A, D):
 def planilla(d, prueba_rows, recup, logo, tipo, qf):
     """Hoja de datos de terreno con el mismo formato de la planilla Excel original (última página, sin encabezado ni pie)."""
     v = lambda k, u="": (f"{esc(d(k))} {u}".strip() if d(k) else "")
-    _pb = n("prof_bomba") if n("prof_bomba") is not None else ((n("col_largo") or 0) + (n("col_largo2") or 0) if n("col_largo") is not None else None)
+    _pb = num(d("prof_bomba")) if num(d("prof_bomba")) is not None else ((num(d("col_largo")) or 0) + (num(d("col_largo2")) or 0) if num(d("col_largo")) is not None else None)
     prof_b = f"{fmt(_pb, 1).replace(',0', '')} m" if _pb is not None else ""
     hora = esc(d("hora"))
     L = lambda t: f'<td class="l">{t}</td>'
