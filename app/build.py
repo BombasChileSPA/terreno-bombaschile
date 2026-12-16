@@ -29,7 +29,8 @@ def extraer_spec():
 spec = extraer_spec()
 src = open(os.path.join(HERE, "src.html"), encoding="utf-8").read()
 logo = "data:image/png;base64," + base64.b64encode(open(os.path.join(HERE, "logo.png"), "rb").read()).decode()
-body = src.replace("__SPEC__", json.dumps(spec, ensure_ascii=False).replace("<", "\\u003c")).replace("__LOGO__", logo).replace("__LOGO_CLARO__", "data:image/png;base64," + base64.b64encode(open(os.path.join(HERE, "logo_claro.png"), "rb").read()).decode())
+acceso_js = open(os.path.join(HERE, "acceso.js"), encoding="utf-8").read()
+body = src.replace("__ACCESO_JS__", acceso_js).replace("__SPEC__", json.dumps(spec, ensure_ascii=False).replace("<", "\\u003c")).replace("__LOGO__", logo).replace("__LOGO_CLARO__", "data:image/png;base64," + base64.b64encode(open(os.path.join(HERE, "logo_claro.png"), "rb").read()).decode())
 open(os.path.join(HERE, "artifact.html"), "w", encoding="utf-8").write(body)
 
 os.makedirs(DOCS, exist_ok=True)

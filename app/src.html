@@ -119,29 +119,11 @@ nav.tabs .dot{position:absolute;top:6px;right:calc(50% - 18px);min-width:16px;he
 .list-item .t{flex:1;min-width:0}
 .list-item .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .list-item .t small{color:var(--muted)}
-/* acceso con clave */
-.gate{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px 16px}
-.gate[hidden]{display:none}
-.gate form{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:24px 20px;display:flex;flex-direction:column;gap:12px}
-.gate img{height:56px;align-self:center;margin-bottom:4px}
-.gate h1{font-size:18px;margin:0;text-align:center;color:var(--fg)}
-.gate p{margin:0;font-size:14px;color:var(--muted);text-align:center}
-.gate input{font:inherit;font-size:16px;padding:12px;border:1px solid var(--input-line);background:var(--input);color:var(--fg);border-radius:8px}
-.gate button{font:inherit;font-weight:700;font-size:16px;padding:12px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-fg)}
-.gate .err{color:var(--bad);font-weight:600}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:20;max-width:90vw}
 .sample{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:13px;font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
-<div class="gate" id="gate" hidden><form id="gateForm" autocomplete="off">
-  <img class="logo azul" src="__LOGO__" alt="Bombas Chile"><img class="logo claro" src="__LOGO_CLARO__" alt="Bombas Chile">
-  <h1>App de terreno</h1>
-  <p>Uso interno de Bombas Chile. Ingrese la clave de acceso (se pide una sola vez en este teléfono).</p>
-  <input id="gateClave" type="password" autocomplete="current-password" aria-label="Clave de acceso" placeholder="Clave de acceso" required>
-  <p class="err" id="gateErr" hidden>Clave incorrecta.</p>
-  <button type="submit">Entrar</button>
-</form></div>
 
 <header class="top"><div class="wrap">
   <img class="logo azul" src="__LOGO__" alt="Bombas Chile"><img class="logo claro" src="__LOGO_CLARO__" alt="Bombas Chile">
@@ -159,6 +141,9 @@ nav.tabs .dot{position:absolute;top:6px;right:calc(50% - 18px);min-width:16px;he
   <button type="button" role="tab" data-tab="res" id="tab-res"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg>Resultado</button>
 </div></nav>
 
+<script>
+__ACCESO_JS__
+</script>
 <script>
 "use strict";
 const SPEC = __SPEC__;
@@ -222,7 +207,9 @@ function fsBase(){ return "https://firestore.googleapis.com/v1/projects/" + FIRE
 async function fsPost(path, body){
   const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 8000);
   try {
-    const r = await fetch(fsBase() + path + "?key=" + FIREBASE.apiKey, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body), signal: ac.signal});
+    const tk = await BCHAcceso.token(), hd = {"Content-Type":"application/json"};
+    if (tk) hd.Authorization = "Bearer " + tk;   // las reglas de Firestore exigen usuario conectado
+    const r = await fetch(fsBase() + path + "?key=" + FIREBASE.apiKey, {method:"POST", headers:hd, body: JSON.stringify(body), signal: ac.signal});
     const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error((j.error && j.error.status) || r.status); e.status = r.status; throw e; } return j;
   } finally { clearTimeout(t); }
 }
@@ -840,7 +827,7 @@ async function guardarArchivo(nombre, blob, tipo){
 function renderInformes(v){
   const nuevo = h("button",{class:"btn pri", type:"button", text:"Nuevo informe"});
   nuevo.addEventListener("click", () => { cur = nuevoInforme(); guardar(true); openSecs.clear(); openSecs.add(0); setTab("datos"); });
-  const top = h("section",{class:"card"}, h("h2",{text:"Mis informes"}), h("p",{class:"hint",text:"Se guardan solo en este teléfono hasta que los envíe. No borre los datos del navegador."}), h("div",{class:"row"}, nuevo));
+  const top = h("section",{class:"card"}, h("h2",{text:"Mis informes"}), h("p",{class:"hint",text:"Se guardan solo en este teléfono hasta que los envíe. No borre los datos del navegador."}), h("div",{class:"row"}, nuevo), usuarioLinea());
   const imp = h("input",{type:"file", accept:".json,application/json", "aria-label":"Importar informe"});
   imp.addEventListener("change", async () => {
     const f = imp.files && imp.files[0]; if (!f) return;
@@ -889,6 +876,14 @@ function ejemplo(){
   return inf;
 }
 
+/* ---------- usuario conectado ---------- */
+function usuarioLinea(){
+  const ses = BCHAcceso.sesion(); if (!ses) return null;
+  const b = h("button",{class:"btn sm ghost", type:"button", text:"Cerrar sesión"});
+  b.addEventListener("click", () => { if (confirm("¿Cerrar la sesión en este teléfono? Los informes guardados no se borran; para volver a entrar se necesita señal.")) BCHAcceso.salir(); });
+  return h("div",{class:"row", style:"align-items:center;justify-content:space-between;gap:8px"}, h("span",{class:"hint", text:"Conectado como " + ses.email}), b);
+}
+
 /* ---------- inicio ---------- */
 function verInformes(){ tab = "informes"; document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected","false")); render(); window.scrollTo(0,0); try { sessionStorage.setItem("bch_tab", "informes"); } catch(e){} }
 async function start(){
@@ -905,29 +900,8 @@ async function start(){
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && tab === "prueba") pedirWake(); if (document.visibilityState === "hidden") guardar(true); });
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol === "https:"){ try { navigator.serviceWorker.register("sw.js"); } catch(e){} }
 }
-/* ---------- acceso con clave (PBKDF2-SHA256; la clave no está en el código) ---------- */
-const ACCESO = {sal:"WzRUiMVnGUrirg6U/geHFg==", hash:"A4T0/S3d9H64dwKafbnOEKY7V0YnFsfaLGjdRy5J7d4=", it:250000};
-async function derivar(clave){
-  const b64 = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
-  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt:b64(ACCESO.sal), iterations:ACCESO.it}, k, 256);
-  return btoa(String.fromCharCode(...new Uint8Array(bits)));
-}
-function acceso(){
-  if (IN_CLAUDE) return Promise.resolve();
-  let ok = ""; try { ok = localStorage.getItem("bch_acceso") || ""; } catch(e){}
-  if (ok === ACCESO.hash) return Promise.resolve();
-  return new Promise(res => {
-    const g = document.getElementById("gate"), f = document.getElementById("gateForm"), inp = document.getElementById("gateClave"), err = document.getElementById("gateErr");
-    g.hidden = false; setTimeout(() => inp.focus(), 50);
-    f.addEventListener("submit", async ev => {
-      ev.preventDefault(); err.hidden = true;
-      let d = ""; try { d = await derivar(inp.value); } catch(e){ err.textContent = "Este navegador no permite validar la clave. Abra la app con https."; err.hidden = false; return; }
-      if (d !== ACCESO.hash){ err.textContent = "Clave incorrecta."; err.hidden = false; inp.select(); return; }
-      try { localStorage.setItem("bch_acceso", d); } catch(e){}
-      inp.value = ""; g.hidden = true; res();
-    });
-  });
-}
-acceso().then(start);
+/* ---------- acceso: usuario y contraseña de cada persona (app/acceso.js, Firebase Authentication) ---------- */
+try { localStorage.removeItem("bch_acceso"); } catch(e){}   // clave compartida antigua
+if (IN_CLAUDE) start();
+else BCHAcceso.iniciar({firebase: FIREBASE, logo: "__LOGO__", titulo: "App de terreno"}).then(start);
 </script>
