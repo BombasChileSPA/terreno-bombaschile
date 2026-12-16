@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generador de informes – Bombas Chile</title>
+<link rel="icon" href="../icon-192.png">
+<style>
+/* Página de oficina (notebook): panel de datos a la izquierda, vista previa del informe a la derecha. */
+:root{--bg:#F5F4ED;--surface:#fff;--surface-2:#ECEEF3;--fg:#0C1A48;--muted:#55607A;--line:#D9DCE3;--accent:#003F94;
+  --input:#FFFBEA;--input-line:#E8D9A8;--ok:#1E7B46;--ok-bg:#DDF3E5;--warn:#8A5A00;--warn-bg:#FFF0C7;--bad:#A3222D;--bad-bg:#FBE0E2;--na:#5B6478;--na-bg:#E6E9EF;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.app{display:grid;grid-template-columns:minmax(360px,440px) 1fr;grid-template-rows:auto 1fr;height:100vh}
+header{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line)}
+header img{height:30px}
+header h1{font-size:15px;margin:0;font-weight:700}
+header small{color:var(--muted);display:block;font-size:12px;font-weight:400}
+.panel{overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px;border-right:1px solid var(--line)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.card h2{font-size:13px;margin:0;letter-spacing:.04em;text-transform:uppercase}
+.hint{color:var(--muted);font-size:12.5px;margin:0;line-height:1.4}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center;transition:background .15s,border-color .15s}
+.drop.sobre{border-color:var(--accent);background:#DCE6F5}
+.drop b{font-size:14px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:600;min-height:38px}
+.btn.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.sm{min-height:30px;padding:3px 10px;font-size:12.5px}
+.btn.x{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:4px 6px;min-height:0}
+.btn:disabled{opacity:.5;cursor:default}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.f label{font-size:12.5px;font-weight:600}
+input,textarea,select{background:var(--input);border:1px solid var(--input-line);border-radius:7px;padding:7px 9px;width:100%;min-height:36px}
+textarea{resize:vertical;min-height:70px;line-height:1.4}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.resumen{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px}
+.resumen dt{color:var(--muted)}
+.resumen dd{margin:0;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;letter-spacing:.03em}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.bad{background:var(--bad-bg);color:var(--bad)}.pill.na{background:var(--na-bg);color:var(--na)}
+table.curva{border-collapse:collapse;width:100%}
+table.curva th{font-size:12px;font-weight:600;text-align:left;padding:0 4px 3px;color:var(--muted)}
+table.curva td{padding:2px 4px}
+table.curva td:first-child{width:28px;color:var(--muted);font-size:12px;text-align:center}
+.bit{display:flex;flex-direction:column;gap:8px}
+.bit-fila{display:grid;grid-template-columns:140px 1fr auto;gap:6px;align-items:start}
+.bit-fila textarea{min-height:56px}
+.acciones{position:sticky;bottom:0;background:var(--bg);padding:10px 0 4px;display:flex;flex-direction:column;gap:8px}
+.acciones .fila{display:flex;gap:8px}
+.acciones .btn.pri{flex:1;min-height:44px;font-size:15px}
+.aviso{font-size:12.5px;border-radius:8px;padding:8px 10px;background:var(--warn-bg);color:var(--warn);line-height:1.4}
+.aviso.bad{background:var(--bad-bg);color:var(--bad)}
+.vista{position:relative;background:#8C929E;overflow:hidden}
+.vista iframe{border:0;width:100%;height:100%;display:block;background:#8C929E}
+.vacio{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;text-align:center;padding:30px;line-height:1.5}
+.cargando{position:absolute;top:12px;right:16px;background:var(--fg);color:#fff;font-size:12px;padding:5px 10px;border-radius:999px}
+@media (max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:auto auto 80vh;height:auto}.panel{border-right:0}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <img src="__LOGO__" alt="Bombas Chile">
+    <h1>Generador de informes<small>Puesta en marcha e inspección eléctrica · desde el paquete .zip de la app de terreno</small></h1>
+  </header>
+
+  <div class="panel">
+    <div class="card">
+      <h2>1. Paquete de terreno</h2>
+      <div class="drop" id="drop">
+        <b>Arrastra aquí el .zip que mandó el técnico</b>
+        <span class="hint">o</span>
+        <button class="btn" type="button" id="bZip">Elegir archivo…</button>
+        <input type="file" id="fZip" accept=".zip,application/zip" hidden>
+      </div>
+      <p class="hint">El archivo se lee en este computador. No se sube a ningún servidor.</p>
+      <div id="err" class="aviso bad" hidden></div>
+      <dl class="resumen" id="resumen" hidden></dl>
+    </div>
+
+    <div id="form" hidden>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="card">
+          <h2>2. Datos de oficina</h2>
+          <div class="f"><label for="ingeniero">Ingeniero a cargo (firma el informe)</label>
+            <input id="ingeniero" list="ingenieros" placeholder="Nombre y apellido" autocomplete="off"><datalist id="ingenieros"></datalist></div>
+          <div class="g2">
+            <div class="f"><label for="sumer_min">Sumergencia mínima del fabricante (m)</label><input id="sumer_min" inputmode="decimal" placeholder="5 si se deja vacío"></div>
+            <div></div>
+            <div class="f"><label for="horas_dia">Horas de operación al día</label><input id="horas_dia" inputmode="decimal"></div>
+            <div class="f"><label for="tarifa">Tarifa eléctrica ($/kWh)</label><input id="tarifa" inputmode="decimal"></div>
+          </div>
+          <div class="f"><label>Curva del fabricante (mínimo 3 puntos)</label>
+            <table class="curva"><thead><tr><th></th><th>Caudal (L/s)</th><th>Altura (m)</th></tr></thead><tbody id="curva"></tbody></table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>3. Bitácora de trabajos</h2>
+          <p class="hint">Una actividad por fila. Las del mismo día se juntan en un párrafo.</p>
+          <div class="bit" id="bitacora"></div>
+          <div><button class="btn sm" type="button" id="bAddBit">+ Agregar actividad</button></div>
+        </div>
+
+        <div class="card">
+          <h2>4. Observaciones y conclusión</h2>
+          <p class="hint">Se agrega a la conclusión del informe y a la hoja de datos. La conclusión automática (caudal, nivel y parámetros fuera de rango) ya va incluida.</p>
+          <textarea id="obs" rows="5"></textarea>
+        </div>
+
+        <div class="card">
+          <h2>5. Informe anterior del mismo pozo <span style="font-weight:400;text-transform:none;color:var(--muted)">(opcional)</span></h2>
+          <p class="hint">Si cargas el .zip de la visita anterior, se agrega la sección Historial del pozo.</p>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn sm" type="button" id="bAnt">Elegir .zip anterior…</button>
+            <span id="antNom" class="hint"></span>
+            <button class="btn x" type="button" id="bAntX" title="Quitar" hidden>×</button>
+            <input type="file" id="fAnt" accept=".zip,application/zip" hidden>
+          </div>
+        </div>
+
+        <div><button class="btn sm" type="button" id="bReset">Volver a los datos del paquete</button></div>
+        <div class="acciones">
+          <div id="avisos"></div>
+          <div class="fila">
+            <button class="btn pri" type="button" id="bPdf" disabled>Descargar PDF</button>
+          </div>
+          <p class="hint">Se abre la ventana de impresión: en <b>Destino</b> elige <b>Guardar como PDF</b> y presiona Guardar. Usa Chrome o Edge. El nombre del archivo ya viene puesto.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="vista">
+    <iframe id="vista" title="Vista previa del informe"></iframe>
+    <div class="vacio" id="vacio">Carga un paquete .zip para ver aquí el informe.</div>
+    <div class="cargando" id="cargando" hidden>Armando páginas…</div>
+  </div>
+</div>
+
+<script>
+__GENERADOR__
+</script>
+<script>
+"use strict";
+const LOGO_INFORME = "__LOGO_INFORME__";
+const CSS_INFORME = __CSS_INFORME__;
+const PAGED = new URL("paged.polyfill.min.js", location.href).href;
+const AZUL = "#003F94";
+const $ = id => document.getElementById(id);
+const esc = BCHInforme.esc;
+
+/* ---------- documento paginado (Paged.js) ----------
+   Mismo resultado que informe/a_pdf.js: portada sin encabezado ni pie, páginas interiores con encabezado
+   (franja azul, logo, Cliente / Pozo) y pie (dirección, franja azul, "Página N de M"), y al final la hoja de datos
+   de terreno sin encabezado ni pie, que no cuenta en la numeración. */
+const CSS_PAGINAS = `
+@page hoja{size:Letter;margin:10mm 14mm}
+.hoja-pag{page:hoja;break-before:page}
+.portada{height:279mm}
+.pagedjs_sheet{position:relative}
+.bch-cab,.bch-pie{position:absolute;left:0;width:215.9mm;font-family:Calibri,Carlito,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;z-index:5}
+.bch-cab{top:0;height:27mm}
+.bch-pie{bottom:0;height:26mm}
+`;
+// estilo de pantalla de la vista previa: se agrega después de paginar, para que Paged.js no lo procese
+const CSS_PANTALLA = "@media screen{html,body{background:#8C929E!important}.pagedjs_pages{zoom:var(--zoom,1);padding:14px 0}"
+  + ".pagedjs_page{background:#fff!important;margin:0 auto 14px!important;box-shadow:0 2px 10px rgba(0,0,0,.35)}}";
+
+function decorar(doc, meta) {
+  const pags = [...doc.querySelectorAll(".pagedjs_page")];
+  const total = pags.filter(p => !p.classList.contains("pagedjs_hoja_page")).length;
+  pags.forEach((p, i) => {
+    if (i === 0 || p.classList.contains("pagedjs_hoja_page")) return;
+    const hoja = p.querySelector(".pagedjs_sheet");
+    hoja.insertAdjacentHTML("beforeend", `<div class="bch-cab">
+    <div style="position:absolute;left:0;top:0;width:100%;height:3.2mm;background:${AZUL}"></div>
+    <img src="${meta.logo}" style="position:absolute;left:25mm;top:7mm;height:11mm">
+    <div style="position:absolute;left:80mm;top:8.6mm;font-size:9.5pt;line-height:1.3;color:#000">
+      <div><span style="display:inline-block;width:31mm">Nombre del Cliente</span>: ${esc(meta.cliente)}</div>
+      <div><span style="display:inline-block;width:31mm">Pozo</span>: ${esc(meta.pozo)}</div>
+    </div></div>
+    <div class="bch-pie">
+    <div style="position:absolute;left:0;right:0;top:7mm;text-align:center;font-style:italic;font-size:8pt;line-height:1.5;color:#7F7F7F">
+      Bombas Chile – Captación, Depuración y Distribución de Aguas.<br>
+      Camino Público San Pedro 9610 - Pudahuel - Santiago – Chile – Fono: +562 28988350</div>
+    <div style="position:absolute;left:0;right:0;bottom:0;height:8mm;background:${AZUL};color:#fff">
+      <div style="position:absolute;left:0;right:0;top:1.6mm;text-align:center;font-size:10pt">www.bombaschile.cl</div>
+      <div style="position:absolute;right:24mm;top:2.2mm;font-style:italic;font-size:8pt">Página ${i + 1} de ${total}</div>
+    </div></div>`);
+  });
+  return {paginas: pags.length, total};
+}
+
+// HTML completo del informe, listo para paginar. Se usa en la vista previa y en las pruebas (window.documentoInforme).
+function documentoInforme(r) {
+  return `<!doctype html><html lang="es-CL"><head><meta charset="utf-8"><title>${esc(r.archivo)}</title>
+<style>${CSS_INFORME}${CSS_PAGINAS}</style>
+<script>window.PagedConfig={auto:true,after:function(){var m=JSON.parse(document.getElementById("meta").textContent);
+var st=document.createElement("style");st.textContent=${JSON.stringify(CSS_PANTALLA)};document.head.appendChild(st);
+var z=Math.min(1,(window.innerWidth-28)/816);document.documentElement.style.setProperty("--zoom",z>0.3?z:0.3);
+var AZUL="${AZUL}",esc=${esc.toString()};var res=(${decorar.toString()})(document,m);window.bchListo=res;if(window.parent!==window)window.parent.postMessage({bch:"listo",res:res},"*");}};<\/script>
+<script type="application/json" id="meta">${JSON.stringify(r.meta).replace(/</g, "\\u003c")}<\/script>
+<script src="${PAGED}"><\/script></head><body>${r.cuerpo}<section class="hoja-pag">${r.hoja}</section></body></html>`;
+}
+window.documentoInforme = documentoInforme;
+
+/* ---------- estado ---------- */
+let P = null, PA = null, nombreAnt = "", clave = "", base = null, ultimo = null, url = null, timer = null, trabajando = false, pendiente = false;
+const CURVA = [1, 2, 3, 4, 5];
+
+function datosForm() {
+  const o = {ingeniero: $("ingeniero").value.trim(), sumer_min: $("sumer_min").value.trim(), horas_dia: $("horas_dia").value.trim(), tarifa: $("tarifa").value.trim(), obs: $("obs").value};
+  for (const i of CURVA) { o["curva_q" + i] = $("cq" + i).value.trim(); o["curva_h" + i] = $("ch" + i).value.trim(); }
+  o.bitacora = [...$("bitacora").children].map(f => ({f: f.querySelector("input").value, a: f.querySelector("textarea").value}));
+  return o;
+}
+
+function llenarForm(o) {
+  for (const k of ["ingeniero", "sumer_min", "horas_dia", "tarifa"]) $(k).value = o[k] || "";
+  $("obs").value = o.obs || "";
+  for (const i of CURVA) { $("cq" + i).value = o["curva_q" + i] || ""; $("ch" + i).value = o["curva_h" + i] || ""; }
+  $("bitacora").innerHTML = "";
+  (o.bitacora && o.bitacora.length ? o.bitacora : [{f: o._fecha || "", a: ""}]).forEach(b => filaBit(b));
+}
+
+function filaBit(b = {f: "", a: ""}) {
+  const d = document.createElement("div");
+  d.className = "bit-fila";
+  d.innerHTML = `<input type="date" aria-label="Fecha"><textarea rows="2" aria-label="Actividad" placeholder="Ej.: Se retiró el equipo existente con camión pluma."></textarea><button class="btn x" type="button" title="Quitar actividad">×</button>`;
+  d.querySelector("input").value = b.f || "";
+  d.querySelector("textarea").value = b.a || "";
+  d.querySelector("button").onclick = () => { d.remove(); cambio(); };
+  $("bitacora").append(d);
+  return d;
+}
+
+function datosDelPaquete(j) {
+  const D = j.informe.datos || {}, g = k => (Object.prototype.hasOwnProperty.call(D, k) && D[k] != null ? String(D[k]) : "");
+  const o = {ingeniero: g("ingeniero") || localStorage.getItem("bch_ofi_ingeniero") || "", sumer_min: g("sumer_min"), horas_dia: g("horas_dia"), tarifa: g("tarifa"), obs: g("obs"),
+    bitacora: (j.informe.bitacora || []).map(b => ({f: b.f || "", a: b.a || ""})), _fecha: g("fecha")};
+  for (const i of CURVA) { o["curva_q" + i] = g("curva_q" + i); o["curva_h" + i] = g("curva_h" + i); }
+  return o;
+}
+
+/* ---------- carga del paquete ---------- */
+async function cargar(file) {
+  $("err").hidden = true;
+  try {
+    const p = await BCHInforme.paquete(await file.arrayBuffer());
+    P = p;
+    const D = p.j.informe.datos || {};
+    clave = "bch_ofi_" + (D.n_informe || p.j.informe.id || file.name);
+    base = datosDelPaquete(p.j);
+    let guardado = null;
+    try { guardado = JSON.parse(localStorage.getItem(clave) || "null"); } catch (e) {}
+    llenarForm(guardado || base);
+    PA = null; nombreAnt = ""; $("antNom").textContent = ""; $("bAntX").hidden = true;
+    resumen(file.name);
+    $("form").hidden = false;
+    $("bPdf").disabled = false;
+    render();
+  } catch (e) {
+    $("err").textContent = "No se pudo leer el archivo: " + (e.message || e);
+    $("err").hidden = false;
+  }
+}
+
+function resumen(nombre) {
+  const D = P.j.informe.datos || {}, est = P.j.resultados.estado || "";
+  const cls = /NO CONFORME/.test(est) ? "bad" : /INCOMPLETO/.test(est) ? "na" : /OBSERV/.test(est) ? "warn" : "ok";
+  const filas = [["Archivo", esc(nombre)], ["N° informe", esc(D.n_informe || "–")], ["Cliente", esc(D.cliente || "–")], ["Pozo", esc(D.pozo || "–")],
+    ["Fecha", esc(BCHInforme.fechaCorta(D.fecha))], ["Técnico", esc([D.tecnico1, D.tecnico2].filter(x => x).join(" - ") || "–")],
+    ["Fotos", String((P.j.fotos || []).filter(f => f.archivo).length)], ["Estado", est ? `<span class="pill ${cls}">${esc(est)}</span>` : "–"]];
+  $("resumen").innerHTML = filas.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("");
+  $("resumen").hidden = false;
+}
+
+/* ---------- armado y vista previa ---------- */
+function armar() {
+  const o = datosForm();
+  try { localStorage.setItem(clave, JSON.stringify(o)); if (o.ingeniero) localStorage.setItem("bch_ofi_ingeniero", o.ingeniero); } catch (e) {}
+  // los campos de la página reemplazan a los del paquete (también si se dejan vacíos)
+  const j = JSON.parse(JSON.stringify(P.j));
+  const D = j.informe.datos = j.informe.datos || {};
+  for (const k of ["sumer_min", "horas_dia", "tarifa", "obs", ...CURVA.flatMap(i => ["curva_q" + i, "curva_h" + i])]) D[k] = o[k];
+  j.informe.bitacora = o.bitacora.filter(b => b.a.trim());
+  const oficina = {sumer_min: o.sumer_min};
+  return BCHInforme.generar({j, foto: P.foto}, {oficina, ingeniero: o.ingeniero, anterior: PA, logo: LOGO_INFORME});
+}
+
+function avisos(r, o) {
+  const a = [];
+  if (!o.ingeniero) a.push("Falta el ingeniero a cargo: la firma queda en rojo.");
+  if (!o.bitacora.some(b => b.a.trim())) a.push("La bitácora está vacía: el informe muestra un recordatorio en rojo.");
+  const nc = CURVA.filter(i => BCHInforme.num(o["curva_q" + i]) !== null && BCHInforme.num(o["curva_h" + i]) !== null).length;
+  if (nc > 0 && nc < 3) a.push("La curva del fabricante necesita al menos 3 puntos completos para graficarse.");
+  if (/INCOMPLETO/.test(r.estado)) a.push("La app marcó el informe como INCOMPLETO: faltan datos obligatorios de terreno.");
+  $("avisos").innerHTML = a.map(x => `<div class="aviso">${esc(x)}</div>`).join("");
+}
+
+function render() {
+  if (!P) return;
+  if (trabajando) { pendiente = true; return; }
+  trabajando = true; pendiente = false;
+  $("cargando").hidden = false;
+  let r;
+  try { r = armar(); } catch (e) { trabajando = false; $("cargando").hidden = true; $("err").textContent = "Error al armar el informe: " + e.message; $("err").hidden = false; return; }
+  ultimo = r;
+  avisos(r, datosForm());
+  const viejo = url;
+  url = URL.createObjectURL(new Blob([documentoInforme(r)], {type: "text/html"}));
+  const fr = $("vista");
+  const y = (() => { try { return fr.contentWindow.scrollY; } catch (e) { return 0; } })();
+  fr.onload = null;
+  fr.dataset.y = y;
+  fr.src = url;
+  $("vacio").hidden = true;
+  if (viejo) setTimeout(() => URL.revokeObjectURL(viejo), 5000);
+}
+
+window.addEventListener("message", e => {
+  if (!e.data || e.data.bch !== "listo") return;
+  const fr = $("vista");
+  try { fr.contentWindow.scrollTo(0, +fr.dataset.y || 0); } catch (err) {}
+  trabajando = false;
+  $("cargando").hidden = true;
+  if (pendiente) render();
+});
+
+function cambio() { clearTimeout(timer); timer = setTimeout(render, 700); }
+
+/* ---------- PDF ---------- */
+function pdf() {
+  if (!ultimo || trabajando) { setTimeout(pdf, 300); return; }
+  const fr = $("vista"), t = document.title;
+  document.title = ultimo.archivo;
+  try { fr.contentDocument.title = ultimo.archivo; } catch (e) {}
+  fr.contentWindow.focus();
+  fr.contentWindow.print();
+  setTimeout(() => { document.title = t; }, 1000);
+}
+
+/* ---------- eventos ---------- */
+$("curva").innerHTML = CURVA.map(i => `<tr><td>${i}</td><td><input id="cq${i}" inputmode="decimal" aria-label="Caudal punto ${i}"></td><td><input id="ch${i}" inputmode="decimal" aria-label="Altura punto ${i}"></td></tr>`).join("");
+const ings = (localStorage.getItem("bch_ofi_ingeniero") || "");
+if (ings) $("ingenieros").innerHTML = `<option value="${esc(ings)}">`;
+$("bZip").onclick = () => $("fZip").click();
+$("fZip").onchange = e => { if (e.target.files[0]) cargar(e.target.files[0]); e.target.value = ""; };
+const drop = $("drop");
+["dragenter", "dragover"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); drop.classList.add("sobre"); }));
+["dragleave", "drop"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); if (t === "drop" || e.target === drop) drop.classList.remove("sobre"); }));
+document.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) cargar(f); });
+$("form").addEventListener("input", cambio);
+$("bAddBit").onclick = () => { const fechas = [...$("bitacora").querySelectorAll("input")].map(i => i.value).filter(x => x); filaBit({f: fechas[fechas.length - 1] || (base && base._fecha) || "", a: ""}).querySelector("textarea").focus(); };
+$("bAnt").onclick = () => $("fAnt").click();
+$("fAnt").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try { PA = await BCHInforme.paquete(await f.arrayBuffer()); nombreAnt = f.name; $("antNom").textContent = f.name; $("bAntX").hidden = false; render(); }
+  catch (err) { $("antNom").textContent = "No se pudo leer: " + err.message; }
+};
+$("bAntX").onclick = () => { PA = null; $("antNom").textContent = ""; $("bAntX").hidden = true; render(); };
+$("bPdf").onclick = pdf;
+$("bReset").onclick = () => { if (!P) return; localStorage.removeItem(clave); llenarForm(base); render(); };
+</script>
+</body>
+</html>

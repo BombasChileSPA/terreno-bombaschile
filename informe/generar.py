@@ -513,7 +513,7 @@ def historial(sec, ruta_ant, d, n, res, A, D):
         coment.append(f"El nivel estático {'bajó' if A['n_est'] > Ap['n_est'] else 'subió'} {fmt(abs(A['n_est']-Ap['n_est']),2)} m respecto de la medición anterior.")
     if Ap["qesp"] and A["qesp"] and A["qesp"] < Ap["qesp"] * 0.9:
         coment.append(f"El caudal específico disminuyó {fmt((1-A['qesp']/Ap['qesp'])*100,0)} %, lo que puede indicar colmatación del pozo o desgaste de la bomba.")
-    a0, a1 = amin(np_), amin(n)
+    a0, a1 = amin(np_, Dp), amin(n, D)
     if a0 and a1 and a1 < a0 * 0.5:
         coment.append("La aislación bajó a menos de la mitad del valor anterior; se recomienda seguimiento cercano.")
     if not coment:
