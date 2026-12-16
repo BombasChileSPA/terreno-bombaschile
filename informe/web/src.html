@@ -59,11 +59,28 @@ table.curva td:first-child{width:28px;color:var(--muted);font-size:12px;text-ali
 .vista iframe{border:0;width:100%;height:100%;display:block;background:#8C929E}
 .vacio{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;text-align:center;padding:30px;line-height:1.5}
 .cargando{position:absolute;top:12px;right:16px;background:var(--fg);color:#fff;font-size:12px;padding:5px 10px;border-radius:999px}
+/* acceso con clave (la misma de la app de terreno) */
+.gate{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.gate form{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px 20px;display:flex;flex-direction:column;gap:12px}
+.gate img{height:56px;align-self:center;margin-bottom:4px}
+.gate h1{font-size:18px;margin:0;text-align:center}
+.gate p{margin:0;font-size:14px;color:var(--muted);text-align:center}
+.gate input{font-size:16px;padding:12px}
+.gate button{font-weight:700;font-size:16px;padding:12px;border:0;border-radius:8px;background:var(--accent);color:#fff}
+.gate .err{color:var(--bad);font-weight:600}
 @media (max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:auto auto 80vh;height:auto}.panel{border-right:0}}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="gate" id="gate"><form id="gateForm" autocomplete="off">
+  <img src="__LOGO__" alt="Bombas Chile">
+  <h1>Generador de informes</h1>
+  <p>Uso interno de Bombas Chile. Ingrese la clave de acceso (la misma de la app de terreno; se pide una sola vez en este computador).</p>
+  <input id="gateClave" type="password" autocomplete="current-password" aria-label="Clave de acceso" placeholder="Clave de acceso" required>
+  <p class="err" id="gateErr" hidden>Clave incorrecta.</p>
+  <button type="submit">Entrar</button>
+</form></div>
+<div class="app" id="app" hidden>
   <header>
     <img src="__LOGO__" alt="Bombas Chile">
     <h1>Generador de informes<small>Puesta en marcha e inspección eléctrica · desde el paquete .zip de la app de terreno</small></h1>
@@ -368,6 +385,29 @@ $("fAnt").onchange = async e => {
 $("bAntX").onclick = () => { PA = null; $("antNom").textContent = ""; $("bAntX").hidden = true; render(); };
 $("bPdf").onclick = pdf;
 $("bReset").onclick = () => { if (!P) return; localStorage.removeItem(clave); llenarForm(base); render(); };
+
+/* ---------- acceso con clave (PBKDF2-SHA256; misma clave y sal que la app, tomadas de app/src.html al construir) ---------- */
+const ACCESO = __ACCESO__;
+async function derivar(clave) {
+  const b = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({name: "PBKDF2", hash: "SHA-256", salt: b(ACCESO.sal), iterations: ACCESO.it}, k, 256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+(function acceso() {
+  const abrir = () => { $("gate").hidden = true; $("app").hidden = false; };
+  let ok = ""; try { ok = localStorage.getItem("bch_acceso") || ""; } catch (e) {}
+  if (ok === ACCESO.hash) return abrir();
+  const inp = $("gateClave"), err = $("gateErr");
+  setTimeout(() => inp.focus(), 50);
+  $("gateForm").addEventListener("submit", async ev => {
+    ev.preventDefault(); err.hidden = true;
+    let d = ""; try { d = await derivar(inp.value); } catch (e) { err.textContent = "Este navegador no permite validar la clave. Abra la página con https."; err.hidden = false; return; }
+    if (d !== ACCESO.hash) { err.textContent = "Clave incorrecta."; err.hidden = false; inp.select(); return; }
+    try { localStorage.setItem("bch_acceso", d); } catch (e) {}
+    inp.value = ""; abrir();
+  });
+})();
 </script>
 </body>
 </html>
