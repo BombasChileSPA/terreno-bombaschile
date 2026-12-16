@@ -12,6 +12,9 @@ Mientras `FIREBASE` sea `null` en `app/src.html`, cada teléfono lleva su propio
 - Un informe enviado (.zip descargado o compartido) ya no se puede borrar.
 - Se usa la API REST de Firestore, sin librerías ni CDN.
 
+## Estado
+Configurado el 16-12-2026: proyecto `bombaschile-terreno` (cuenta de Bombas Chile), Firestore en `southamerica-west1`, clave restringida a `https://bombaschilespa.github.io/*` y a Cloud Firestore API.
+
 ## Puesta en marcha (una vez, con la cuenta de Bombas Chile)
 1. console.firebase.google.com → Crear proyecto (plan Spark, gratis). Sin Google Analytics.
 2. Compilación → Firestore Database → Crear base de datos → modo producción → región `southamerica-west1` (Santiago).

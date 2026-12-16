@@ -216,7 +216,7 @@ function siguienteNumero(){
    Mientras FIREBASE sea null se usa el correlativo local de este teléfono (siguienteNumero).
    Documento correlativos/<año> = {n: último número entregado, libres: [números liberados]}.
    Sin señal el informe queda con número provisorio y se confirma apenas haya señal (al abrir la app, al volver la señal o antes de enviar). */
-const FIREBASE = null; // {apiKey:"...", projectId:"..."}  →  ver proyecto/FIREBASE.md
+const FIREBASE = {apiKey:"AIzaSyAzJ21gOWxDf6NlefW-K0Vemz8owM5kRTQ", projectId:"bombaschile-terreno"};  // ver proyecto/FIREBASE.md (clave pública por diseño: la protegen las reglas y la restricción de dominio)
 const PROV = "Provisorio (se asigna con señal)";
 function fsBase(){ return "https://firestore.googleapis.com/v1/projects/" + FIREBASE.projectId + "/databases/(default)/documents"; }
 async function fsPost(path, body){
