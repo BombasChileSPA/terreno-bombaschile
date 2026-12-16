@@ -246,7 +246,7 @@ def generar(ruta, anterior=None, ingeniero=None, oficina=None):
     if d("col_largo"):
         diam = d("col_diam").replace('"', "")
         mat = esc(d('col_mat').lower() or 'acero')
-        prof = f", quedando la bomba a {esc(d('prof_bomba'))} m de profundidad" if d("prof_bomba") else ""
+        prof = f", quedando la bomba a {esc(d('prof_bomba'))} m de profundidad" if d("prof_bomba") else ", que corresponde a la profundidad de instalación de la bomba"
         if d("col_largo2"):
             diam2 = d("col_diam2").replace('"', "")
             tot = fmt((n("col_largo") or 0) + (n("col_largo2") or 0), 1).replace(",0", "")
@@ -526,6 +526,8 @@ def historial(sec, ruta_ant, d, n, res, A, D):
 def planilla(d, prueba_rows, recup, logo, tipo, qf):
     """Hoja de datos de terreno con el mismo formato de la planilla Excel original (última página, sin encabezado ni pie)."""
     v = lambda k, u="": (f"{esc(d(k))} {u}".strip() if d(k) else "")
+    _pb = n("prof_bomba") if n("prof_bomba") is not None else ((n("col_largo") or 0) + (n("col_largo2") or 0) if n("col_largo") is not None else None)
+    prof_b = f"{fmt(_pb, 1).replace(',0', '')} m" if _pb is not None else ""
     hora = esc(d("hora"))
     L = lambda t: f'<td class="l">{t}</td>'
     V = lambda t, c=1: f'<td class="v" colspan="{c}">{t}</td>' if c > 1 else f'<td class="v">{t}</td>'
@@ -535,7 +537,7 @@ def planilla(d, prueba_rows, recup, logo, tipo, qf):
         f'<tr><td class="l chico" colspan="2">Personal Responsable :</td>{V(esc(" - ".join(x for x in [d("tecnico1"), d("tecnico2")] if x)), 3)}<td class="l">Ingeniero :</td>{V(v("ingeniero"))}</tr>',
         f'<tr><td class="l b" colspan="2">Bomba Sumergible</td>{V(v("b_marca"))}{L("Modelo")}{V(v("b_modelo"))}{L("N° serie")}{V(v("b_serie"))}</tr>',
         f'<tr><td class="l" colspan="2">Nº Etapas</td>{V(v("b_etapas"))}{L("Q óptimo (l/seg)")}{V(v("b_q"))}{L("H ópt. (mts)")}{V(v("b_h"))}</tr>',
-        f'<tr><td class="l" colspan="2">Diámetro Columna</td>{V(esc(" / ".join(x for x in (d("col_diam"), d("col_diam2") if d("col_largo2") else "") if x)))}{L("Largo Columna")}{V(esc(" + ".join(x for x in (d("col_largo"), d("col_largo2")) if x) + " m") if d("col_largo") else "")}{L("Prof. bomba")}{V(v("prof_bomba","m"))}</tr>',
+        f'<tr><td class="l" colspan="2">Diámetro Columna</td>{V(esc(" / ".join(x for x in (d("col_diam"), d("col_diam2") if d("col_largo2") else "") if x)))}{L("Largo Columna")}{V(esc(" + ".join(x for x in (d("col_largo"), d("col_largo2")) if x) + " m") if d("col_largo") else "")}{L("Prof. bomba")}{V(prof_b)}</tr>',
         f'<tr><td class="l b" colspan="2">Motor Marca</td>{V(v("m_marca"))}{L("Modelo")}{V(v("m_modelo"))}{L("N° serie")}{V(v("m_serie"))}</tr>',
         f'<tr><td class="l" colspan="2">Hp</td>{V(v("m_hp"))}{L("Kw")}{V(v("m_kw"))}{L("R.P.M.")}{V(v("m_rpm"))}</tr>',
         f'<tr><td class="l" colspan="2">Tensión (Volt)</td>{V(v("m_v"))}{L("Corriente Nominal (A)")}{V(v("m_in"))}{L("Arranque")}{V(v("arranque"))}</tr>',

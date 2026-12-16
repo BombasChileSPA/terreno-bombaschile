@@ -276,8 +276,8 @@ function nuevoInforme(base){
     bitacora: [{f: today(), a: ""}], hallazgos: [], fotos: FOTOS_SUG.map(d => ({id:null, desc:d, sug:true})),
     crono: {start:null, stop:null}, cronoRec: {start:null, stop:null} };
   if (base){
-    const keep = ["tipo","objetivo","cliente","pozo","sector","comuna","region","huso","utm_e","utm_n","q_req","b_marca","b_modelo","b_serie","b_etapas","b_q","b_h","col_diam","col_largo","col_diam2","col_largo2","col_mat","prof_bomba","m_marca","m_modelo","m_serie","m_hp","m_kw","m_rpm","m_v","m_in","arranque","cab_lineas","cab_largo","cab_tipo","cab_seccion","cab_seccion2","mufa","int_aut","rele_t","rele_asim","temporizador","prot_nivel","vdf","prof_pozo","diam_pozo","constructor","aforo","aforo_diam","tecnico1","tecnico2"];
-    keep.forEach(k => { if (base.datos[k] != null) inf.datos[k] = base.datos[k]; });
+    const keep = ["tipo","objetivo","cliente","pozo","sector","comuna","region","huso","utm_e","utm_n","q_req","b_marca","b_modelo","b_serie","b_etapas","b_q","b_h","col_diam","col_largo","col_diam2","col_largo2","col_mat","m_marca","m_modelo","m_serie","m_hp","m_kw","m_rpm","m_v","m_in","arranque","cab_lineas","cab_largo","cab_tipo","cab_seccion","cab_seccion2","mufa","int_aut","rele_t","rele_asim","temporizador","prot_nivel","vdf","prof_pozo","diam_pozo","constructor","aforo","aforo_diam","tecnico1","tecnico2"];
+    keep.forEach(k => { if (own(base.datos, k) != null) inf.datos[k] = base.datos[k]; });
   }
   if (FIREBASE){ inf.datos.n_informe = PROV; inf.n_prov = true; setTimeout(confirmarNumeros, 50); }
   else inf.datos.n_informe = siguienteNumero();
@@ -308,18 +308,26 @@ function abrir(id){
 }
 
 /* ---------- cálculos ---------- */
-function D(k){ return cur.datos[k]; }
-function N(k){ return toNum(cur.datos[k]); }
+// solo propiedades propias: evita que "constructor" lea Object.prototype.constructor
+function own(o, k){ return Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
+function D(k){ return own(cur.datos, k); }
+function N(k){ return toNum(D(k)); }
+// obligatorio: 1, 0 o condición (misma regla que REQ_COND en la planilla)
+function req(c){
+  if (typeof c.r !== "string") return !!c.r;
+  const vdf = D("arranque") === "Variador de frecuencia";
+  return c.r === "vdf" ? vdf : c.r === "novdf" ? !vdf : c.r === "et" ? D("arranque") === "Estrella-Triángulo" : c.r === "2l" ? (N("cab_lineas") || 0) >= 2 : false;
+}
 function lecturas(){ return cur.prueba.filter(r => toNum(r.t) > 0 && toNum(r.n) != null).map(r => ({t:toNum(r.t), n:toNum(r.n), q:toNum(r.q), p:toNum(r.p)})); }
 function faltantes(){
-  const f = SPEC.campos.filter(c => c.k && c.r && (D(c.k) == null || String(D(c.k)).trim() === ""));
+  const f = SPEC.campos.filter(c => c.k && req(c) && (D(c.k) == null || String(D(c.k)).trim() === ""));
   if (!recupOK()) f.push({k:"_recup", l:"Recuperación hasta los 10 min"});
   return f; }
 // recuperación obligatoria: al menos la lectura de los 10 minutos
 function recupOK(){ return (cur.recup || []).some(r => toNum(r.t) >= 10 && toNum(r.n) != null); }
 // aislación: acepta INF (sobre la escala del megger)
 function esInf(v){ return /^\s*(inf|∞|infinito)\s*$/i.test(String(v ?? "")); }
-function NA(k){ const v = cur.datos[k]; if (esInf(v)) return N("megger_max") != null ? N("megger_max") : Infinity; return toNum(v); }
+function NA(k){ const v = D(k); if (esInf(v)) return N("megger_max") != null ? N("megger_max") : Infinity; return toNum(v); }
 // sección de la oficina: no se muestra al técnico
 function esOficina(sec){ return /DATOS DE INGENIER/i.test(sec); }
 function calcular(){
@@ -332,7 +340,7 @@ function calcular(){
   const qesp = (qf != null && abat != null && abat > 0) ? qf/abat : null;
   let vari = null; if (L.length >= 3){ const u = L.slice(-3).map(x => x.n); vari = Math.max(...u) - Math.min(...u); }
   const lcol = N("col_largo") != null ? N("col_largo") + (N("col_largo2") || 0) : null;
-  const pb = N("prof_bomba") != null ? N("prof_bomba") : lcol;
+  const pb = lcol;
   const V = ["v12","v23","v31"].map(N), I = ["i1","i2","i3"].map(N);
   const vavg = V.every(x => x != null) ? (V[0]+V[1]+V[2])/3 : null;
   const iavg = I.every(x => x != null) ? (I[0]+I[1]+I[2])/3 : null;
@@ -380,7 +388,7 @@ function calcular(){
       e: amin == null ? "Falta dato" : amin >= 2 ? "Cumple" : amin >= .5 ? "Observación" : "No cumple",
       c: amin == null ? "" : amin < .5 ? "Aislación dañada: no energizar" : (amin === Infinity || (mx != null && amin >= mx)) ? "Sobre la escala del instrumento" + (mv ? " (prueba a " + mv + " V)" : "") : ""}); }
   { const v = (pb != null && nd != null) ? pb - nd : null; const smin = N("sumer_min") != null ? N("sumer_min") : 5;
-    const cs = [N("sumer_min") == null ? "Sin dato del fabricante: se usa 5 m." : "", N("prof_bomba") == null && v != null ? "Calculada con el largo de columna (aproximada)." : ""].filter(Boolean).join(" ");
+    const cs = [N("sumer_min") == null ? "Sin dato del fabricante: se usa 5 m." : ""].filter(Boolean).join(" ");
     checks.push({n:"Sumergencia (bomba − nivel dinámico)", v, f: v == null ? "—" : fmt(v) + " m", crit:"≥ " + fmt(smin, smin % 1 ? 1 : 0) + " m", e: v == null ? "Falta dato" : v >= smin ? "Cumple" : v >= smin - 2 ? "Observación" : "No cumple", c: cs}); }
   checks.push({n:"Estabilización del nivel (últimas 3 lecturas)", v:vari, f: vari == null ? "—" : fmt(vari,2) + " m", crit:"≤ 0,30 m", e: vari == null ? "Falta dato" : vari <= .3 ? "Cumple" : "Observación",
     c: vari != null && vari > .3 ? "Nivel no estabilizado: extender la prueba o revisar si se movió la válvula" : ""});
@@ -439,8 +447,8 @@ function actualizarDots(){
 function campo(c, onchange){
   const id = "f_" + c.k;
   const wrap = h("div", {class:"f", id: "w_" + c.k});
-  const lab = h("label", {for:id}, c.l, c.r ? h("span",{class:"req",text:" *"}) : null);
-  let inp; const v = cur.datos[c.k] ?? "";
+  const lab = h("label", {for:id}, c.l, h("span",{class:"req",text: req(c) ? " *" : ""}));
+  let inp; const v = D(c.k) ?? "";
   const t = c.v ? c.v[0] : null;
   if (t === "list"){
     inp = h("select", {id}); inp.append(h("option",{value:"",text:"Elegir…"}));
@@ -469,10 +477,10 @@ function campo(c, onchange){
     if (val && t === "megohm" && !esInf(val) && toNum(val) == null) err = "Escriba el número en MΩ, o INF si el megger marca infinito.";
     msg.textContent = err; msg.hidden = !err;
     wrap.classList.toggle("err", !!err);
-    wrap.classList.toggle("missing", !!c.r && !val);
+    wrap.classList.toggle("missing", req(c) && !val); const st = lab.querySelector(".req"); if (st) st.textContent = req(c) ? " *" : "";
   };
   inp.addEventListener("input", () => { cur.datos[c.k] = inp.value; validar(); guardar(); onchange && onchange(c.k); });
-  inp.addEventListener("change", () => { guardar(true); });
+  inp.addEventListener("change", () => { guardar(true); if (c.k === "arranque" || c.k === "cab_lineas"){ const y = window.scrollY; render(); window.scrollTo(0, y); } });   // cambian los obligatorios condicionales
   validar();
   const row = c.u ? h("div",{class:"inrow"}, inp, h("span",{class:"unit",text:c.u})) : inp;
   wrap.append(lab, row);
@@ -495,9 +503,9 @@ function renderDatos(v){
   SPEC.campos.forEach(c => { if (c.sec){ curSec = {t:c.sec, f:[], of: esOficina(c.sec)}; secs.push(curSec); } else curSec.f.push(c); });
   secs.forEach((s, i) => {
     if (s.of) return;
-    const pend = s.f.filter(c => c.r && (D(c.k) == null || String(D(c.k)).trim() === "")).length;
+    const pend = s.f.filter(c => req(c) && (D(c.k) == null || String(D(c.k)).trim() === "")).length;
     const badge = h("span",{class:"pill " + (pend ? "bad" : "ok"), text: pend ? "faltan " + pend : "ok"});
-    const updBadge = () => { const p = s.f.filter(c => c.r && (D(c.k) == null || String(D(c.k)).trim() === "")).length; badge.className = "pill " + (p ? "bad" : "ok"); badge.textContent = p ? "faltan " + p : "ok"; actualizarDots(); };
+    const updBadge = () => { const p = s.f.filter(c => req(c) && (D(c.k) == null || String(D(c.k)).trim() === "")).length; badge.className = "pill " + (p ? "bad" : "ok"); badge.textContent = p ? "faltan " + p : "ok"; actualizarDots(); };
     const det = h("details",{class:"sec", id:"sec" + i}, h("summary",null, h("span",{text:s.t}), badge, h("span",{class:"chev",text:"›"})));
     if (openSecs.has(i)) det.open = true;
     det.addEventListener("toggle", () => { det.open ? openSecs.add(i) : openSecs.delete(i); });
@@ -869,7 +877,7 @@ function ejemplo(){
   Object.assign(inf.datos, {n_informe:"EJEMPLO", tipo:"INFORME DE PUESTA EN MARCHA", fecha:"2026-12-01", objetivo:"Instalación nueva", cliente:"EJEMPLO · Cliente de prueba", pozo:"Pozo de prueba", comuna:"Talca", region:"Maule", tecnico1:"Técnico de ejemplo", fp:"0,86", kw_med:"49,8", horas_dia:"12", tarifa:"150",
     b_marca:"KSB", b_modelo:"UPA 300 94/1", b_serie:"EJEMPLO-0001", b_etapas:"1", b_q:"102", b_h:"31,46", col_diam:'8"', col_largo:"58",
     m_marca:"KSB", m_modelo:"UMA S 45/21", m_serie:"EJEMPLO-0002", m_hp:"60", m_kw:"45", m_rpm:"2894", m_v:"380", m_in:"93,7", arranque:"Estrella-Triángulo",
-    cab_lineas:"2", cab_largo:"64", cab_seccion:"3x16 mm²", mufa:"BCH", int_aut:"140", rele_t:"54", rele_asim:"5", temporizador:"5",
+    cab_lineas:"2", cab_largo:"64", cab_tipo:"Plano drincable", cab_seccion:"3x16 mm²", cab_seccion2:"3x16 mm²", mufa:"BCH", int_aut:"140", rele_t:"54", rele_asim:"5", temporizador:"5", prot_nivel:"Electrodos", horometro:"0", r_tierra:"4,2", giro:"Sí",
     v12:"390,5", v23:"392,3", v31:"398,8", v1n:"228,8", v2n:"224,8", v3n:"229,4", i1:"80,9", i2:"81,5", i3:"92,9",
     megger_v:"1000", megger_max:"2000", a12:"2000", a23:"2000", a31:"2000", a1t:"2000", a2t:"2000", a3t:"2000", prof_pozo:"73", diam_pozo:'12"', n_est:"1,30", aforo_diam:'8"', agua:"Turbia que aclara",
     obs:"Al inicio agua turbia, aclaró con el tiempo."});

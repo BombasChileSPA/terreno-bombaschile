@@ -114,56 +114,55 @@ campos = [
     (S, "2. BOMBA"),
     ("b_marca", "Marca bomba", "", ("listw", "lst_marca"), "Puede escribir otra", 1),
     ("b_modelo", "Modelo bomba", "", None, "", 1),
-    ("b_serie", "N° de serie bomba", "", None, "Desde la placa", 0),
-    ("b_etapas", "N° de etapas", "", ("whole", 1, 50), "", 0),
+    ("b_serie", "N° de serie bomba", "", None, "Desde la placa", 1),
+    ("b_etapas", "N° de etapas", "", ("whole", 1, 50), "", 1),
     ("b_q", "Caudal de diseño", "L/s", ("decimal", 0.1, 1000), "Punto de operación", 1),
     ("b_h", "Altura de diseño", "m.c.a.", ("decimal", 1, 800), "Punto de operación", 1),
-    ("col_diam", "Diámetro de columna, tramo 1", "pulg", ("listw", "lst_pulg"), "Si toda la columna es de un diámetro, use solo el tramo 1", 0),
+    ("col_diam", "Diámetro de columna, tramo 1", "pulg", ("listw", "lst_pulg"), "Si toda la columna es de un diámetro, use solo el tramo 1", 1),
     ("col_largo", "Largo de columna, tramo 1", "m", ("decimal", 1, 800), "", 1),
     ("col_diam2", "Diámetro de columna, tramo 2", "pulg", ("listw", "lst_pulg"), "Solo si la columna cambia de diámetro (ej.: 4\" y luego 3\")", 0),
     ("col_largo2", "Largo de columna, tramo 2", "m", ("decimal", 1, 800), "", 0),
     ("col_mat", "Material de columna", "", ("listw", "lst_matcol"), "", 0),
-    ("prof_bomba", "Profundidad de instalación de la bomba", "m", ("decimal", 1, 800), "Si queda vacío se usa el largo total de la columna", 0),
     (S, "3. MOTOR"),
     ("m_marca", "Marca motor", "", ("listw", "lst_marca"), "", 1),
     ("m_modelo", "Modelo motor", "", None, "", 1),
-    ("m_serie", "N° de serie motor", "", None, "Desde la placa", 0),
+    ("m_serie", "N° de serie motor", "", None, "Desde la placa", 1),
     ("m_hp", "Potencia", "HP", ("decimal", 0.5, 2000), "", 1),
-    ("m_kw", "Potencia", "kW", ("decimal", 0.3, 1500), "", 0),
-    ("m_rpm", "Velocidad", "rpm", ("whole", 500, 3600), "", 0),
+    ("m_kw", "Potencia", "kW", ("decimal", 0.3, 1500), "", 1),
+    ("m_rpm", "Velocidad", "rpm", ("whole", 500, 3600), "", 1),
     ("m_v", "Tensión nominal", "V", ("listw", "lst_tension"), "", 1),
     ("m_in", "Corriente nominal (placa)", "A", ("decimal", 0.5, 2000), "Corriente de línea a plena carga", 1),
     ("arranque", "Tipo de arranque", "", ("list", "lst_arranque"), "", 1),
     (S, "4. CABLES"),
-    ("cab_lineas", "N° de líneas de cable", "", ("whole", 1, 4), "1 o 2 normalmente", 0),
-    ("cab_largo", "Largo de cada línea", "m", ("decimal", 1, 1000), "", 0),
-    ("cab_tipo", "Tipo de cable", "", ("listw", "lst_cable"), "", 0),
-    ("cab_seccion", "Sección línea 1", "", ("listw", "lst_seccion"), "Puede escribir otra", 0),
-    ("cab_seccion2", "Sección línea 2", "", ("listw", "lst_seccion"), "Solo si hay 2 líneas y es distinta (ej.: 3x10 AWG y 4x10 AWG)", 0),
-    ("mufa", "Tipo de mufa", "", ("listw", "lst_mufa"), "", 0),
+    ("cab_lineas", "N° de líneas de cable", "", ("whole", 1, 4), "1 o 2 normalmente", 1),
+    ("cab_largo", "Largo de cada línea", "m", ("decimal", 1, 1000), "", 1),
+    ("cab_tipo", "Tipo de cable", "", ("listw", "lst_cable"), "", 1),
+    ("cab_seccion", "Sección línea 1", "", ("listw", "lst_seccion"), "Puede escribir otra", 1),
+    ("cab_seccion2", "Sección línea 2", "", ("listw", "lst_seccion"), "Obligatoria si hay 2 o más líneas; si es igual a la línea 1, repítala (ej.: 3x10 AWG y 4x10 AWG)", "2l"),
+    ("mufa", "Tipo de mufa", "", ("listw", "lst_mufa"), "", 1),
     (S, "5. TABLERO Y PROTECCIONES"),
-    ("int_aut", "Interruptor automático", "A", ("decimal", 1, 5000), "", 0),
-    ("rele_t", "Regulación relé térmico", "A", ("decimal", 0.1, 3000), "Vacío si es VDF", 0),
-    ("rele_asim", "Relé de asimetría", "%", ("decimal", 0, 30), "", 0),
-    ("temporizador", "Temporizador estrella-triángulo", "s", ("decimal", 0, 60), "", 0),
-    ("prot_nivel", "Protección por nivel", "", ("list", "lst_nivel"), "", 0),
-    ("vdf", "Variador: marca y modelo", "", None, "Solo si tiene VDF", 0),
-    ("hz", "Frecuencia de operación", "Hz", ("decimal", 10, 70), "Solo si tiene VDF", 0),
-    ("horometro", "Horómetro", "h", ("decimal", 0, 1000000), "", 0),
-    ("r_tierra", "Resistencia de puesta a tierra", "Ω", ("decimal", 0, 1000), "Si se midió", 0),
+    ("int_aut", "Interruptor automático", "A", ("decimal", 1, 5000), "", 1),
+    ("rele_t", "Regulación relé térmico", "A", ("decimal", 0.1, 3000), "No aplica con variador de frecuencia", "novdf"),
+    ("rele_asim", "Relé de asimetría", "%", ("decimal", 0, 30), "", 1),
+    ("temporizador", "Temporizador estrella-triángulo", "s", ("decimal", 0, 60), "Solo con partida estrella-triángulo", "et"),
+    ("prot_nivel", "Protección por nivel", "", ("list", "lst_nivel"), "", 1),
+    ("vdf", "Variador: marca y modelo", "", None, "Solo con variador de frecuencia", "vdf"),
+    ("hz", "Frecuencia de operación", "Hz", ("decimal", 10, 70), "Solo con variador de frecuencia", "vdf"),
+    ("horometro", "Horómetro", "h", ("decimal", 0, 1000000), "", 1),
+    ("r_tierra", "Resistencia de puesta a tierra", "Ω", ("decimal", 0, 1000), "", 1),
     (S, "6. MEDICIONES ELÉCTRICAS (en operación)"),
     ("v12", "Voltaje L1-L2", "V", ("decimal", 100, 800), "", 1),
     ("v23", "Voltaje L2-L3", "V", ("decimal", 100, 800), "", 1),
     ("v31", "Voltaje L3-L1", "V", ("decimal", 100, 800), "", 1),
-    ("v1n", "Voltaje L1-N", "V", ("decimal", 50, 500), "", 0),
-    ("v2n", "Voltaje L2-N", "V", ("decimal", 50, 500), "", 0),
-    ("v3n", "Voltaje L3-N", "V", ("decimal", 50, 500), "", 0),
+    ("v1n", "Voltaje L1-N", "V", ("decimal", 50, 500), "", 1),
+    ("v2n", "Voltaje L2-N", "V", ("decimal", 50, 500), "", 1),
+    ("v3n", "Voltaje L3-N", "V", ("decimal", 50, 500), "", 1),
     ("i1", "Corriente L1", "A", ("decimal", 0, 3000), "", 1),
     ("i2", "Corriente L2", "A", ("decimal", 0, 3000), "", 1),
     ("i3", "Corriente L3", "A", ("decimal", 0, 3000), "", 1),
     ("kw_med", "Potencia activa medida", "kW", ("decimal", 0, 2000), "Opcional", 0),
     ("fp", "Factor de potencia", "", ("decimal", 0, 1), "Opcional. Entre 0 y 1, del analizador o pinza de potencia", 0),
-    ("giro", "Sentido de giro verificado", "", ("list", "lst_sino"), "", 0),
+    ("giro", "Sentido de giro verificado", "", ("list", "lst_sino"), "", 1),
     (S, "7. AISLACIÓN (megger, motor + cable desde tablero)"),
     ("megger_v", "Voltaje de prueba del megger", "V", ("listw", "lst_megger"), "", 1),
     ("megger_max", "Escala máxima del megger", "MΩ", ("decimal", 1, 1000000), "Valor tope del instrumento a ese voltaje", 1),
@@ -239,6 +238,13 @@ def dv_for(spec):
     return dv
 
 req_rows = []
+# obligatorios condicionales: la app usa la misma regla (reqCond en app/src.html)
+REQ_COND = {
+    "vdf": '=IF(arranque="Variador de frecuencia",1,0)',
+    "novdf": '=IF(arranque="Variador de frecuencia",0,1)',
+    "et": '=IF(arranque="Estrella-Triángulo",1,0)',
+    "2l": '=IF(N(cab_lineas)>=2,1,0)',
+}
 for c in campos:
     if c[0] == S:
         r += 1 if r > 6 else 0
@@ -249,7 +255,7 @@ for c in campos:
         r += 1
         continue
     key, label, unit, val, hlp, req = c
-    a = D.cell(row=r, column=1, value=label + (" *" if req else ""))
+    a = D.cell(row=r, column=1, value=label + (" *" if req == 1 else " (*)" if req else ""))
     a.font = f_norm; a.alignment = wrap; a.border = box
     b = D.cell(row=r, column=2)
     b.fill = fill_input; b.font = f_input; b.border = box
@@ -257,7 +263,7 @@ for c in campos:
     D.cell(row=r, column=3, value=unit).font = f_norm
     D.cell(row=r, column=3).border = box
     h = D.cell(row=r, column=4, value=hlp); h.font = f_small; h.alignment = wrap; h.border = box
-    D.cell(row=r, column=5, value=req)
+    D.cell(row=r, column=5, value=REQ_COND[req] if isinstance(req, str) else req)
     if val and val[0] == "date":
         b.number_format = "dd-mm-yyyy"
     elif val and val[0] == "time":
@@ -277,7 +283,7 @@ for c in campos:
     r += 1
 D_LAST = r - 1
 for rr in req_rows:
-    D.conditional_formatting.add(f"B{rr}", FormulaRule(formula=[f"ISBLANK($B${rr})"], fill=PatternFill("solid", fgColor="F8CBAD")))
+    D.conditional_formatting.add(f"B{rr}", FormulaRule(formula=[f"AND($E${rr}=1,ISBLANK($B${rr}))"], fill=PatternFill("solid", fgColor="F8CBAD")))
 D.freeze_panes = "B6"
 name("dat_req", f"Datos!$E$6:$E${D_LAST}")
 name("dat_val", f"Datos!$B$6:$B${D_LAST}")
@@ -445,7 +451,7 @@ calc = [
     ("Caudal específico (L/s/m)", '=IF(OR(calc_q="",calc_abat="",N(calc_abat)<=0),"",calc_q/calc_abat)', "0.00", "calc_qesp"),
     ("Variación del nivel en las últimas 3 lecturas (m)",
      '=IF(calc_nlect<3,"",MAX(INDEX(pr_n,MATCH(9.99E+307,pr_n)-2):INDEX(pr_n,MATCH(9.99E+307,pr_n)))-MIN(INDEX(pr_n,MATCH(9.99E+307,pr_n)-2):INDEX(pr_n,MATCH(9.99E+307,pr_n))))', "0.00", "calc_var"),
-    ("Profundidad de la bomba usada (m)", '=IF(prof_bomba<>"",prof_bomba,IF(col_largo<>"",col_largo+N(col_largo2),""))', "0.0", "calc_pb"),
+    ("Profundidad de la bomba usada (m)", '=IF(col_largo<>"",col_largo+N(col_largo2),"")', "0.0", "calc_pb"),
     ("Voltaje promedio L-L (V)", '=IF(COUNT(v12,v23,v31)<3,"",AVERAGE(v12,v23,v31))', "0.0", "calc_vavg"),
     ("Corriente promedio (A)", '=IF(COUNT(i1,i2,i3)<3,"",AVERAGE(i1,i2,i3))', "0.0", "calc_iavg"),
     ("Corriente de referencia para el relé (A)", '=IF(OR(m_in="",arranque=""),"",IF(arranque="Estrella-Triángulo",m_in/SQRT(3),m_in))', "0.0", "calc_iref"),
@@ -497,7 +503,7 @@ checks = [
      '=IF(B{r}="","",IF(AND(megger_max<>"",B{r}>=megger_max),"Sobre la escala del instrumento (>"&megger_max&" MΩ"&IF(megger_v<>""," a "&megger_v&" V","")&")",IF(D{r}="No cumple","Aislación dañada: no energizar","")))'),
     ("Sumergencia (bomba − nivel dinámico)", '=IF(OR(calc_pb="",calc_nd=""),"",calc_pb-calc_nd)', "0.0", '="≥ "&IF(sumer_min<>"",sumer_min,5)&" m"',
      '=IF(B{r}="","Falta dato",IF(B{r}>=IF(sumer_min<>"",sumer_min,5),"Cumple",IF(B{r}>=IF(sumer_min<>"",sumer_min,5)-2,"Observación","No cumple")))',
-     '=TRIM(IF(sumer_min="","Sin dato del fabricante: se usa 5 m. ","")&IF(prof_bomba="","Calculada con el largo de columna (aproximada).",""))'),
+     '=TRIM(IF(sumer_min="","Sin dato del fabricante: se usa 5 m. ",""))'),
     ("Estabilización del nivel (últimas 3 lecturas)", '=calc_var', "0.00", "≤ 0,30 m",
      '=IF(B{r}="","Falta dato",IF(B{r}<=0.3,"Cumple","Observación"))',
      '=IF(D{r}="Observación","Nivel no estabilizado: extender la prueba o revisar si se movió la válvula","")'),
@@ -583,8 +589,8 @@ if EXAMPLE:
         "col_diam": '8"', "col_largo": 58,
         "m_marca": "KSB", "m_modelo": "UMA S 45/21", "m_serie": "EJEMPLO-0002", "m_hp": 60, "m_kw": 45, "m_rpm": 2894,
         "m_v": 380, "m_in": 93.7, "arranque": "Estrella-Triángulo",
-        "cab_lineas": 2, "cab_largo": 64, "cab_seccion": "3x16 mm²", "mufa": "BCH",
-        "int_aut": 140, "rele_t": 54, "rele_asim": 5, "temporizador": 5,
+        "cab_lineas": 2, "cab_largo": 64, "cab_tipo": "Plano drincable", "cab_seccion": "3x16 mm²", "cab_seccion2": "3x16 mm²", "mufa": "BCH",
+        "int_aut": 140, "rele_t": 54, "rele_asim": 5, "temporizador": 5, "prot_nivel": "Electrodos", "horometro": 0, "r_tierra": 4.2, "giro": "Sí",
         "v12": 390.5, "v23": 392.3, "v31": 398.8, "v1n": 228.8, "v2n": 224.8, "v3n": 229.4,
         "i1": 80.9, "i2": 81.5, "i3": 92.9,
         "megger_v": 1000, "megger_max": 2000, "a12": "INF", "a23": 2000, "a31": 2000, "a1t": 2000, "a2t": 2000, "a3t": 2000,
