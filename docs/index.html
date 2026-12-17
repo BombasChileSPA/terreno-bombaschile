@@ -419,19 +419,31 @@ async function fsPost(path, body){
     return j;
   } finally { clearTimeout(t); }
 }
-async function fsTransaccion(year, cambiar){   // lee el contador, aplica cambiar(n, libres) → {n, libres, valor} y lo guarda; reintenta si otro teléfono escribió a la vez
+async function fsGet(path){   // lee un documento; null si no existe
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 8000);
+  try {
+    const tk = await BCHAcceso.token();
+    if (!tk) throw new Error("sesión vencida: cierre sesión y vuelva a entrar con señal");
+    const r = await fetch(fsBase() + path + "?key=" + FIREBASE.apiKey, {headers:{Authorization:"Bearer " + tk}, cache:"no-store", signal: ac.signal});
+    if (r.status === 404) return null;
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const st = (j.error && j.error.status) || String(r.status);
+      const e = new Error((st === "PERMISSION_DENIED" ? "permiso denegado" : st) + " al leer el contador" + (j.error && j.error.message ? ": " + String(j.error.message).slice(0, 120) : "")); e.status = r.status; throw e; }
+    return j;
+  } finally { clearTimeout(t); }
+}
+async function fsTransaccion(year, cambiar){   // lee el contador, aplica cambiar(n, libres) → {n, libres, valor} y lo guarda solo si nadie lo cambió entre medio (precondición updateTime); si otro teléfono escribió a la vez, reintenta
   const name = "projects/" + FIREBASE.projectId + "/databases/(default)/documents/correlativos/" + year;
   for (let intento = 0; intento < 6; intento++){
-    const {transaction} = await fsPost(":beginTransaction", {});
-    const res = await fsPost(":batchGet", {documents:[name], transaction});
-    const doc = res[0] && res[0].found;
-    const n0 = doc ? +doc.fields.n.integerValue : (INICIO_NUM[year] || 1) - 1;
-    const l0 = doc && doc.fields.libres && doc.fields.libres.arrayValue.values ? doc.fields.libres.arrayValue.values.map(v => +v.integerValue) : [];
+    const doc = await fsGet("/correlativos/" + year);
+    const n0 = doc && doc.fields && doc.fields.n ? +doc.fields.n.integerValue : (INICIO_NUM[year] || 1) - 1;
+    const l0 = doc && doc.fields && doc.fields.libres && doc.fields.libres.arrayValue.values ? doc.fields.libres.arrayValue.values.map(v => +v.integerValue) : [];
     const r = cambiar(n0, l0);
     try {
-      await fsPost(":commit", {transaction, writes:[{update:{name, fields:{n:{integerValue:String(r.n)}, libres:{arrayValue:{values: r.libres.map(x => ({integerValue:String(x)}))}}}}}]});
+      await fsPost(":commit", {writes:[{update:{name, fields:{n:{integerValue:String(r.n)}, libres:{arrayValue:{values: r.libres.map(x => ({integerValue:String(x)}))}}}},
+        currentDocument: doc ? {updateTime: doc.updateTime} : {exists:false}}]});
       return r.valor;
-    } catch(e){ if (e.status !== 409 && e.message !== "ABORTED") throw e; await new Promise(ok => setTimeout(ok, 300 + Math.random()*500)); }
+    } catch(e){ if (![400, 409].includes(e.status) || !/FAILED_PRECONDITION|ALREADY_EXISTS|ABORTED|^400|^409/.test(e.message)) throw e; await new Promise(ok => setTimeout(ok, 300 + Math.random()*500)); }
   }
   throw new Error("Contador ocupado");
 }

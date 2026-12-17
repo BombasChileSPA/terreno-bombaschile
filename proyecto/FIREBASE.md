@@ -5,7 +5,7 @@ Mientras `FIREBASE` sea `null` en `app/src.html`, cada teléfono lleva su propio
 
 ## Cómo funciona
 - Documento Firestore `correlativos/<año>` = `{ n: último número entregado, libres: [números liberados] }`.
-- Nuevo informe: toma el menor número de `libres`; si no hay, `n + 1`. Se hace en una transacción (si dos teléfonos piden a la vez, uno reintenta).
+- Nuevo informe: toma el menor número de `libres`; si no hay, `n + 1`. Se lee el contador y se escribe con precondición `updateTime` (como las transacciones del SDK web; `beginTransaction` por REST lo rechaza Firestore con reglas). Si dos teléfonos piden a la vez, uno reintenta.
 - Inicio 2026: 56 (`INICIO_NUM` en `app/src.html`). El documento del año se crea solo con el primer informe.
 - Sin señal: el informe queda "Provisorio" y recibe su número al abrir la app con señal, al volver la señal o al enviar. No se puede enviar el paquete sin número.
 - Borrar un informe no enviado libera su número (si es el último, baja `n`; si no, va a `libres`). Si no hay señal, queda en cola (`bch_liberar`).
