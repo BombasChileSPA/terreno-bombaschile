@@ -212,7 +212,8 @@ async function fsPost(path, body){
     hd.Authorization = "Bearer " + tk;   // las reglas de Firestore exigen usuario con perfil
     const r = await fetch(fsBase() + path + "?key=" + FIREBASE.apiKey, {method:"POST", headers:hd, body: JSON.stringify(body), signal: ac.signal});
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { const st = (j.error && j.error.status) || String(r.status); const e = new Error(st === "PERMISSION_DENIED" ? "permiso denegado: revise su perfil" : st); if (st === "ABORTED") e.message = "ABORTED"; e.status = r.status; throw e; }
+    if (!r.ok) { const st = (j.error && j.error.status) || String(r.status); const paso = path.replace(/^:/, "") || "leer";
+      const e = new Error((st === "PERMISSION_DENIED" ? "permiso denegado" : st) + " en " + paso + (j.error && j.error.message && st !== "ABORTED" ? ": " + String(j.error.message).slice(0, 120) : "")); if (st === "ABORTED") e.message = "ABORTED"; e.status = r.status; throw e; }
     return j;
   } finally { clearTimeout(t); }
 }
@@ -250,7 +251,10 @@ function confirmarNumeros(){   // asigna número real a los provisorios y libera
     await null;   // que confirmandoP quede asignada antes de que el finally la limpie
     try {
       const pend = LS.get("bch_liberar") || [];
-      while (pend.length){ await liberarNumero(pend[0]); pend.shift(); LS.set("bch_liberar", pend); }
+      while (pend.length){
+        try { await liberarNumero(pend[0]); } catch(e){ e.message = "al liberar " + pend[0] + ": " + e.message; throw e; }
+        pend.shift(); LS.set("bch_liberar", pend);
+      }
       for (const x of indice()){
         const inf = (cur && cur.id === x.id) ? cur : LS.get("bch_inf_" + x.id);
         if (!inf || !inf.n_prov) continue;
