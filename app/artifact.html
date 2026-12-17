@@ -406,8 +406,8 @@ function siguienteNumero(){
 const FIREBASE = {apiKey:"AIzaSyAzJ21gOWxDf6NlefW-K0Vemz8owM5kRTQ", projectId:"bombaschile-terreno"};  // ver proyecto/FIREBASE.md (clave pública por diseño: la protegen las reglas y la restricción de dominio)
 const PROV = "Provisorio (se asigna con señal)";
 function fsBase(){ return "https://firestore.googleapis.com/v1/projects/" + FIREBASE.projectId + "/databases/(default)/documents"; }
-async function fsPost(path, body){
-  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 8000);
+async function fsPost(path, body, ms){
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms || 8000);
   try {
     const tk = await BCHAcceso.token(), hd = {"Content-Type":"application/json"};
     if (!tk) throw new Error("sesión vencida: cierre sesión y vuelva a entrar con señal");
@@ -419,7 +419,7 @@ async function fsPost(path, body){
     return j;
   } finally { clearTimeout(t); }
 }
-async function fsGet(path){   // lee un documento; null si no existe
+async function fsGet(path, que){   // lee un documento; null si no existe
   const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 8000);
   try {
     const tk = await BCHAcceso.token();
@@ -428,7 +428,7 @@ async function fsGet(path){   // lee un documento; null si no existe
     if (r.status === 404) return null;
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const st = (j.error && j.error.status) || String(r.status);
-      const e = new Error((st === "PERMISSION_DENIED" ? "permiso denegado" : st) + " al leer el contador" + (j.error && j.error.message ? ": " + String(j.error.message).slice(0, 120) : "")); e.status = r.status; throw e; }
+      const e = new Error((st === "PERMISSION_DENIED" ? "permiso denegado" : st) + " al leer " + (que || "el contador") + (j.error && j.error.message ? ": " + String(j.error.message).slice(0, 120) : "")); e.status = r.status; throw e; }
     return j;
   } finally { clearTimeout(t); }
 }
@@ -456,6 +456,31 @@ async function liberarNumero(num){
   const m = /^BCH-(\d{4})-(\d+)$/.exec(num || ""); if (!m) return;
   const y = +m[1], k = +m[2];
   await fsTransaccion(y, (n0, l0) => k === n0 ? {n:n0 - 1, libres:l0, valor:0} : {n:n0, libres: l0.includes(k) ? l0 : l0.concat(k), valor:0});
+}
+/* Envío a la oficina por la nube: el mismo .zip del paquete se guarda en Firestore en partes de 900 kB
+   (envios/<id del informe> = resumen; envios/<id>/partes/<versión>_<k> = {d: bytes}). El generador de informes
+   lo lista, lo descarga al computador y lo abre; al pasar el 70 % del espacio borra los ya descargados. Ver proyecto/FIREBASE.md. */
+const PARTE = 900000;
+function aBase64(blob){ return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => ko(r.error); r.readAsDataURL(blob); }); }
+async function enviarNube(progreso){
+  const ses = BCHAcceso.sesion(); if (!ses) throw new Error("sesión vencida: cierre sesión y vuelva a entrar con señal");
+  const blob = await armarZip(), D = cur.datos, r = calcular();
+  const name = "projects/" + FIREBASE.projectId + "/databases/(default)/documents/envios/" + cur.id;
+  const viejo = await fsGet("/envios/" + cur.id, "el envío anterior");
+  const ver = "v" + Date.now().toString(36), partes = Math.max(1, Math.ceil(blob.size / PARTE));
+  for (let k = 0; k < partes; k++){
+    const d = await aBase64(blob.slice(k * PARTE, (k + 1) * PARTE));
+    await fsPost(":commit", {writes:[{update:{name: name + "/partes/" + ver + "_" + k, fields:{d:{bytesValue: d}}}}]}, 60000);
+    progreso(k + 1, partes);
+  }
+  const S = v => ({stringValue: String(v == null ? "" : v)}), I = v => ({integerValue: String(v)});
+  await fsPost(":commit", {writes:[{update:{name, fields:{n_informe:S(D.n_informe), cliente:S(D.cliente), pozo:S(D.pozo), fecha:S(D.fecha), tipo:S(D.tipo), estado:S(r.estado),
+    tecnico:S(ses.email), tecnico_nombre:S([D.tecnico1, D.tecnico2].filter(x => x).join(" - ")), archivo:S(nombreArchivo() + ".zip"), bytes:I(blob.size), partes:I(partes), version:S(ver), enviado:S(new Date().toISOString())}}}]});
+  const fv = viejo && viejo.fields;   // se borran las partes del envío anterior (si falla, quedan huérfanas sin afectar)
+  if (fv && fv.version && fv.version.stringValue !== ver){
+    const writes = []; for (let k = 0; k < +((fv.partes && fv.partes.integerValue) || 0); k++) writes.push({delete: name + "/partes/" + fv.version.stringValue + "_" + k});
+    if (writes.length) await fsPost(":commit", {writes}).catch(() => {});
+  }
 }
 let confirmandoP = null, errorNumero = "";
 function confirmarNumeros(){   // asigna número real a los provisorios y libera los números de informes borrados sin señal
@@ -981,11 +1006,26 @@ function renderRes(v){
   v.append(h("section",{class:"card"}, h("h2",{text:"Valores calculados"}), kv));
 
   const env = h("section",{class:"card"}, h("h2",{text:"Enviar a la oficina"}));
-  env.append(h("p",{class:"hint",text:"Al enviar el paquete el informe queda cerrado: se puede seguir corrigiendo y reenviar, y solo un administrador puede borrarlo, porque con él se arma el PDF."}));
-  env.append(h("p",{class:"hint",text:"Genera un paquete .zip con los datos y las fotos, listo para mandar por WhatsApp o correo. El nombre se arma solo:"}));
+  env.append(h("p",{class:"hint",text:"Con señal, toque Enviar a la oficina: el informe con sus fotos queda en el generador de informes, sin mandar archivos. Al enviarlo queda cerrado: se puede seguir corrigiendo y volver a enviar, y solo un administrador puede borrarlo."}));
+  if (FIREBASE && !IN_CLAUDE){
+    const bNube = h("button",{class:"btn pri", type:"button", text: cur.nube ? "Volver a enviar a la oficina" : "Enviar a la oficina"});
+    const est = h("p",{class:"hint", text: cur.nube ? "Enviado a la oficina el " + new Date(cur.nube).toLocaleString("es-CL", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"}) + "." : ""});
+    bNube.addEventListener("click", async () => {
+      if (!navigator.onLine){ toast("Sin señal: el informe queda guardado en el teléfono. Envíelo cuando tenga señal."); return; }
+      if (!(await numeroListo())) return;
+      bNube.disabled = true; const t0 = bNube.textContent; bNube.textContent = "Enviando…";
+      try {
+        await enviarNube((k, n) => { bNube.textContent = "Enviando… " + Math.round(100 * k / n) + " %"; });
+        cur.nube = new Date().toISOString(); cerrarInforme(); guardar(true); toast("Enviado a la oficina."); render();
+      } catch(e){ toast("No se pudo enviar (" + (e.name === "AbortError" ? "la señal está muy débil" : e.message) + "). Intente de nuevo o use Descargar paquete."); bNube.textContent = t0; }
+      finally { bNube.disabled = false; }
+    });
+    env.append(h("div",{class:"row"}, bNube), est);
+  }
+  env.append(h("p",{class:"hint",text:"Respaldo: paquete .zip con los datos y las fotos, para mandar por WhatsApp o correo si no hay señal para enviarlo. El nombre se arma solo:"}));
   env.append(h("div",{style:"font-family:var(--mono);font-size:13px;word-break:break-word",text: nombreArchivo() + ".zip"}));
   const row = h("div",{class:"row"});
-  const bZip = h("button",{class:"btn pri", type:"button", text:"Descargar paquete (.zip)"});
+  const bZip = h("button",{class: FIREBASE && !IN_CLAUDE ? "btn" : "btn pri", type:"button", text:"Descargar paquete (.zip)"});
   bZip.addEventListener("click", async () => { if (!(await numeroListo())) return; bZip.disabled = true; try { const blob = await armarZip(); await guardarArchivo(nombreArchivo() + ".zip", blob, "application/zip"); cerrarInforme(); } finally { bZip.disabled = false; } });
   row.append(bZip);
   if (!IN_CLAUDE && navigator.canShare){
@@ -1075,7 +1115,7 @@ function renderInformes(v){
   const imp = h("input",{type:"file", accept:".json,application/json", "aria-label":"Importar informe"});
   imp.addEventListener("change", async () => {
     const f = imp.files && imp.files[0]; if (!f) return;
-    try { const j = JSON.parse(await f.text()); const inf = j.informe || j; if (!inf.datos) throw 0; inf.id = uid(); delete inf.cerrado; if (FIREBASE){ inf.datos.n_informe = PROV; inf.n_prov = true; setTimeout(confirmarNumeros, 50); } else inf.datos.n_informe = siguienteNumero(); inf.fotos = (inf.fotos||[]).map(x => ({id:null, desc:x.desc})); cur = inf; guardar(true); toast("Informe importado (sin fotos)."); setTab("datos"); }
+    try { const j = JSON.parse(await f.text()); const inf = j.informe || j; if (!inf.datos) throw 0; inf.id = uid(); delete inf.cerrado; delete inf.nube; if (FIREBASE){ inf.datos.n_informe = PROV; inf.n_prov = true; setTimeout(confirmarNumeros, 50); } else inf.datos.n_informe = siguienteNumero(); inf.fotos = (inf.fotos||[]).map(x => ({id:null, desc:x.desc})); cur = inf; guardar(true); toast("Informe importado (sin fotos)."); setTab("datos"); }
     catch(e){ toast("El archivo no es un informe válido."); }
   });
   top.querySelector(".row").append(h("label",{class:"btn filebtn"}, "Importar .json", imp));
@@ -1102,7 +1142,7 @@ function renderInformes(v){
       LS.del("bch_inf_" + x.id); guardarIndice(indice().filter(y => y.id !== x.id)); if (cur && cur.id === x.id) cur = null; actualizarHeader(); render();
     });
     const fecha = x.fecha ? x.fecha.split("-").reverse().join("-") : "sin fecha";
-    list.append(h("div",{class:"list-item"}, h("div",{class:"t"}, h("b",{text:(x.n ? x.n + " · " : "") + (x.cliente || "Sin cliente") + " · " + (x.pozo || "sin pozo")}), h("small",{text: fecha + " · " + (x.tipo === "INFORME DE INSPECCIÓN" ? "Inspección" : "Puesta en marcha")})), h("div",{class:"row"}, abrirB, dup, del)));
+    list.append(h("div",{class:"list-item"}, h("div",{class:"t"}, h("b",{text:(x.n ? x.n + " · " : "") + (x.cliente || "Sin cliente") + " · " + (x.pozo || "sin pozo")}), h("small",{text: fecha + " · " + (x.tipo === "INFORME DE INSPECCIÓN" ? "Inspección" : "Puesta en marcha") + ((LS.get("bch_inf_" + x.id) || {}).nube ? " · enviado a la oficina" : "")})), h("div",{class:"row"}, abrirB, dup, del)));
   });
   v.append(list);
 }

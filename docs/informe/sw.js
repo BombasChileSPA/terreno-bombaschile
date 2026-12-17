@@ -1,5 +1,5 @@
 // Generado por informe/web/build.py. Primero la red; sin conexión usa la última versión guardada.
-const CACHE = "bch-informe-20261217164521";
+const CACHE = "bch-informe-20261217171657";
 const FILES = ["./", "index.html", "manifest.json", "paged.polyfill.min.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("bch-informe-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

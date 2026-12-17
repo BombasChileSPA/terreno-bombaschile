@@ -9,6 +9,9 @@ service cloud.firestore {
         && exists(/databases/$(db)/documents/usuarios/$(miCorreo()))
         && get(/databases/$(db)/documents/usuarios/$(miCorreo())).data.rol in ['tecnico', 'ingeniero', 'admin'];
     }
+    function esOficina() {
+      return tienePerfil() && get(/databases/$(db)/documents/usuarios/$(miCorreo())).data.rol in ['ingeniero', 'admin'];
+    }
     function esAdmin() {
       return tienePerfil() && get(/databases/$(db)/documents/usuarios/$(miCorreo())).data.rol == 'admin';
     }
@@ -31,6 +34,29 @@ service cloud.firestore {
         && (esAdmin()
             || (tienePerfil() && (resource == null || (request.resource.data.n >= resource.data.n - 1
                                                     && request.resource.data.n <= resource.data.n + 1))));
+    }
+
+    // Informes enviados a la oficina desde la app: envios/<id del informe> = resumen; partes/<versión>_<k> = trozos del .zip.
+    // El técnico escribe los suyos; ingeniero y administrador los leen, los marcan como descargados y los borran.
+    match /envios/{id} {
+      function campos() { return ['n_informe', 'cliente', 'pozo', 'fecha', 'tipo', 'estado', 'tecnico', 'tecnico_nombre', 'archivo',
+                                  'bytes', 'partes', 'version', 'enviado', 'descargado', 'descargado_por']; }
+      allow get: if esOficina() || (tienePerfil() && (resource == null || resource.data.tecnico == miCorreo()));
+      allow list: if esOficina();
+      allow create, update: if request.resource.data.keys().hasOnly(campos())
+        && request.resource.data.bytes is int && request.resource.data.partes is int
+        && (esOficina() || (tienePerfil() && request.resource.data.tecnico == miCorreo()
+                             && (resource == null || resource.data.tecnico == miCorreo())));
+      allow delete: if esOficina();
+
+      function envio() { return get(/databases/$(db)/documents/envios/$(id)); }
+      function esDueno() { return tienePerfil() && (!exists(/databases/$(db)/documents/envios/$(id)) || envio().data.tecnico == miCorreo()); }
+      match /partes/{parte} {
+        allow get: if esOficina();
+        allow create, update: if request.resource.data.keys().hasOnly(['d']) && request.resource.data.d is bytes
+          && request.resource.data.d.size() <= 1000000 && (esOficina() || esDueno());
+        allow delete: if esOficina() || esDueno();
+      }
     }
 
     match /{document=**} { allow read, write: if false; }

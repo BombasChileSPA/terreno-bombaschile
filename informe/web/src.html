@@ -27,6 +27,13 @@ header small{color:var(--muted);display:block;font-size:12px;font-weight:400}
 .card h2{font-size:13px;margin:0;letter-spacing:.04em;text-transform:uppercase}
 .hint{color:var(--muted);font-size:12.5px;margin:0;line-height:1.4}
 .drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center;transition:background .15s,border-color .15s}
+.recibidos{display:flex;flex-direction:column;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.rec{display:flex;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line);font-size:13px}
+.rec:first-child{border-top:0}
+.rec .t{flex:1;min-width:0}.rec .t b{display:block;overflow-wrap:anywhere}.rec .t small{color:var(--muted)}
+.rec.nuevo{background:#EEF3FB}
+.espacio{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.espacio .barra{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.espacio .barra i{display:block;height:100%;background:var(--accent)}
 .drop.sobre{border-color:var(--accent);background:#DCE6F5}
 .drop b{font-size:14px}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:600;min-height:38px}
@@ -67,20 +74,25 @@ table.curva td:first-child{width:28px;color:var(--muted);font-size:12px;text-ali
 <div class="app" id="app" hidden>
   <header>
     <img src="__LOGO__" alt="Bombas Chile">
-    <h1>Generador de informes<small>Puesta en marcha e inspección eléctrica · desde el paquete .zip de la app de terreno</small></h1>
+    <h1>Generador de informes<small>Puesta en marcha e inspección eléctrica · desde lo que envía la app de terreno</small></h1>
     <div class="usr"><a id="lAdmin" href="../admin/" hidden>Administración</a><span id="usuario"></span><button class="btn sm" type="button" id="bSalir">Cerrar sesión</button></div>
   </header>
 
   <div class="panel">
     <div class="card">
-      <h2>1. Paquete de terreno</h2>
+      <h2>1. Informe de terreno</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:13px">Recibidos desde la app</b><button class="btn sm" type="button" id="bRecargar">Actualizar</button></div>
+      <div class="recibidos" id="recibidos"><div class="rec"><span class="hint">Cargando…</span></div></div>
+      <div class="espacio" id="espacio" hidden></div>
+      <div id="msgNube" class="aviso" hidden></div>
+      <p class="hint">Al abrir uno, el .zip se descarga a este computador (carpeta Descargas) y se carga aquí. Si la nube pasa del 70 % de su espacio, se borran de ella los informes ya descargados, partiendo por los más antiguos.</p>
       <div class="drop" id="drop">
-        <b>Arrastra aquí el .zip que mandó el técnico</b>
+        <b>O arrastra aquí un .zip</b>
         <span class="hint">o</span>
         <button class="btn" type="button" id="bZip">Elegir archivo…</button>
         <input type="file" id="fZip" accept=".zip,application/zip" hidden>
       </div>
-      <p class="hint">El archivo se lee en este computador. No se sube a ningún servidor.</p>
+      <p class="hint">Un .zip arrastrado se lee solo en este computador; no se sube a ningún servidor.</p>
       <div id="err" class="aviso bad" hidden></div>
       <dl class="resumen" id="resumen" hidden></dl>
     </div>
@@ -140,7 +152,7 @@ table.curva td:first-child{width:28px;color:var(--muted);font-size:12px;text-ali
 
   <div class="vista">
     <iframe id="vista" title="Vista previa del informe"></iframe>
-    <div class="vacio" id="vacio">Carga un paquete .zip para ver aquí el informe.</div>
+    <div class="vacio" id="vacio">Abre un informe recibido (o carga un .zip) para verlo aquí.</div>
     <div class="cargando" id="cargando" hidden>Armando páginas…</div>
   </div>
 </div>
@@ -374,6 +386,94 @@ $("bAntX").onclick = () => { PA = null; $("antNom").textContent = ""; $("bAntX")
 $("bPdf").onclick = pdf;
 $("bReset").onclick = () => { if (!P) return; localStorage.removeItem(clave); llenarForm(base); render(); };
 
+/* ---------- informes recibidos por la nube (Firestore: envios/<id> y envios/<id>/partes/<versión>_<k>, ver proyecto/FIREBASE.md) ---------- */
+const FSB = () => "https://firestore.googleapis.com/v1/projects/" + FIREBASE.projectId + "/databases/(default)/documents/";
+const CUOTA = 1024 * 1024 * 1024, LIMITE = 0.70, META = 0.60;   // plan gratuito de Firestore: 1 GiB; al pasar el 70 % se limpia hasta bajar del 60 %
+let ENVIOS = [];
+async function fsReq(metodo, ruta, cuerpo) {
+  const tk = await BCHAcceso.token();
+  if (!tk) throw new Error("sin conexión o sesión vencida");
+  const r = await fetch((ruta[0] === ":" ? FSB().slice(0, -1) : FSB()) + ruta + (ruta.includes("?") ? "&" : "?") + "key=" + FIREBASE.apiKey,
+    {method: metodo, headers: {"Content-Type": "application/json", Authorization: "Bearer " + tk}, body: cuerpo ? JSON.stringify(cuerpo) : undefined, cache: "no-store"});
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(r.status === 403 ? "permiso denegado (revisa que las reglas nuevas estén publicadas)" : ((j.error && j.error.message) || "error " + r.status));
+  return j;
+}
+const sv = (f, k) => (f[k] && (f[k].stringValue ?? f[k].integerValue)) || "";
+const mb = b => (b / 1048576).toLocaleString("es-CL", {maximumFractionDigits: 1}) + " MB";
+const fechaHora = iso => iso ? new Date(iso).toLocaleString("es-CL", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "";
+function msgNube(t, mal) { const m = $("msgNube"); m.textContent = t || ""; m.className = "aviso" + (mal ? " bad" : ""); m.hidden = !t; }
+
+async function cargarRecibidos() {
+  const box = $("recibidos");
+  try {
+    let lista = [], tok = "";
+    do { const j = await fsReq("GET", "envios?pageSize=300" + (tok ? "&pageToken=" + encodeURIComponent(tok) : "")); (j && j.documents || []).forEach(d => lista.push(d)); tok = j && j.nextPageToken; } while (tok);
+    ENVIOS = lista.map(d => { const f = d.fields || {}; return {id: d.name.split("/").pop(), n: sv(f, "n_informe"), cliente: sv(f, "cliente"), pozo: sv(f, "pozo"), fecha: sv(f, "fecha"),
+      estado: sv(f, "estado"), tecnico: sv(f, "tecnico_nombre") || sv(f, "tecnico"), archivo: sv(f, "archivo") || "informe.zip", bytes: +sv(f, "bytes") || 0, partes: +sv(f, "partes") || 0,
+      version: sv(f, "version"), enviado: sv(f, "enviado"), descargado: sv(f, "descargado"), por: sv(f, "descargado_por")}; })
+      .sort((a, b) => (!a.descargado - !b.descargado) * -1 || b.enviado.localeCompare(a.enviado));
+  } catch (e) { box.innerHTML = `<div class="rec"><span class="hint">No se pudo leer la lista: ${esc(e.message)}</span></div>`; return; }
+  box.innerHTML = ENVIOS.length ? "" : '<div class="rec"><span class="hint">No hay informes enviados desde la app.</span></div>';
+  for (const e of ENVIOS) {
+    const d = document.createElement("div"); d.className = "rec" + (e.descargado ? "" : " nuevo");
+    const cls = /NO CONFORME/.test(e.estado) ? "bad" : /INCOMPLETO/.test(e.estado) ? "na" : /OBSERV/.test(e.estado) ? "warn" : "ok";
+    d.innerHTML = `<div class="t"><b>${esc(e.n)} · ${esc(e.cliente || "Sin cliente")} · ${esc(e.pozo || "sin pozo")}</b>
+      <small>${esc(BCHInforme.fechaCorta(e.fecha))} · ${esc(e.tecnico)} · enviado ${esc(fechaHora(e.enviado))} · ${mb(e.bytes)}
+      · ${e.descargado ? "descargado " + esc(fechaHora(e.descargado)) : "<b style='display:inline;color:var(--accent)'>nuevo</b>"}</small>
+      ${e.estado ? `<span class="pill ${cls}">${esc(e.estado)}</span>` : ""}</div>
+      <div style="display:flex;flex-direction:column;gap:4px"><button class="btn sm pri" type="button">Abrir</button>${e.descargado ? '<button class="btn sm" type="button" title="Borrar de la nube (el .zip ya está en este computador o en el de quien lo descargó)">Borrar</button>' : ""}</div>`;
+    const [bA, bB] = d.querySelectorAll("button");
+    bA.onclick = () => abrirEnvio(e, bA);
+    if (bB) bB.onclick = async () => { if (!confirm("¿Borrar de la nube " + e.n + "? Ya fue descargado " + (e.por ? "por " + e.por + " " : "") + "el " + fechaHora(e.descargado) + ".")) return; try { await borrarEnvio(e); } catch (err) { msgNube("No se pudo borrar: " + err.message, true); } cargarRecibidos(); };
+    box.append(d);
+  }
+  const uso = ENVIOS.reduce((s, e) => s + e.bytes, 0), pct = uso / CUOTA;
+  $("espacio").innerHTML = `<span>Espacio usado en la nube: ${mb(uso)} de 1.024 MB (${(pct * 100).toLocaleString("es-CL", {maximumFractionDigits: 1})} %)</span><div class="barra"><i style="width:${Math.min(100, pct * 100)}%;${pct >= LIMITE ? "background:var(--bad)" : ""}"></i></div>`;
+  $("espacio").hidden = false;
+}
+
+function aBytes(b64) { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+async function abrirEnvio(e, b) {
+  msgNube("");
+  const t0 = b.textContent; b.disabled = true;
+  try {
+    const trozos = [];
+    for (let k = 0; k < e.partes; k++) {
+      b.textContent = "Bajando " + (k + 1) + "/" + e.partes;
+      const d = await fsReq("GET", "envios/" + e.id + "/partes/" + e.version + "_" + k);
+      if (!d) throw new Error("falta una parte del envío; pida al técnico que lo vuelva a enviar");
+      trozos.push(aBytes(d.fields.d.bytesValue));
+    }
+    const file = new File(trozos, e.archivo, {type: "application/zip"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = e.archivo; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    await cargar(file);
+    const ses = BCHAcceso.sesion() || {};
+    await fsReq("PATCH", "envios/" + e.id + "?updateMask.fieldPaths=descargado&updateMask.fieldPaths=descargado_por&currentDocument.exists=true",
+      {fields: {descargado: {stringValue: new Date().toISOString()}, descargado_por: {stringValue: ses.email || ""}}});
+    await cargarRecibidos();
+    await limpiar();
+  } catch (err) { msgNube("No se pudo abrir " + e.n + ": " + err.message, true); }
+  finally { b.disabled = false; b.textContent = t0; }
+}
+async function borrarEnvio(e) {
+  const base = "projects/" + FIREBASE.projectId + "/databases/(default)/documents/envios/" + e.id, writes = [];
+  for (let k = 0; k < e.partes; k++) writes.push({delete: base + "/partes/" + e.version + "_" + k});
+  writes.push({delete: base});
+  await fsReq("POST", ":commit", {writes});
+}
+async function limpiar() {   // al pasar el 70 % borra de la nube los ya descargados, más antiguos primero, hasta bajar del 60 %
+  let uso = ENVIOS.reduce((s, e) => s + e.bytes, 0);
+  if (uso < LIMITE * CUOTA) return;
+  const cand = ENVIOS.filter(e => e.descargado).sort((a, b) => a.descargado.localeCompare(b.descargado));
+  let n = 0;
+  for (const e of cand) { if (uso < META * CUOTA) break; try { await borrarEnvio(e); uso -= e.bytes; n++; } catch (err) {} }
+  if (n) { msgNube("La nube pasó del 70 % de su espacio: se borraron " + n + " informe(s) ya descargado(s), partiendo por los más antiguos."); await cargarRecibidos(); }
+}
+$("bRecargar").onclick = () => cargarRecibidos();
+
 /* ---------- acceso: usuario y contraseña de cada persona (app/acceso.js, Firebase Authentication) ---------- */
 const FIREBASE = __FIREBASE__;
 try { localStorage.removeItem("bch_acceso"); } catch (e) {}
@@ -385,6 +485,7 @@ BCHAcceso.iniciar({firebase: FIREBASE, logo: "__LOGO__", titulo: "Generador de i
     if (ses.nombre) { NOMBRE_USUARIO = ses.nombre; $("ingenieros").innerHTML += `<option value="${esc(ses.nombre)}">`; }
     if (ses.rol === "admin") $("lAdmin").hidden = false;
     $("app").hidden = false;
+    cargarRecibidos();
   });
 $("bSalir").onclick = () => { if (confirm("¿Cerrar la sesión en este computador?")) BCHAcceso.salir(); };
 if ("serviceWorker" in navigator && location.protocol === "https:") { try { navigator.serviceWorker.register("sw.js"); } catch (e) {} }

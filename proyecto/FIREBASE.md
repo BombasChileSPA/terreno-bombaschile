@@ -49,3 +49,9 @@ service cloud.firestore {
 6. Google Cloud Console → APIs y servicios → Credenciales → la clave del navegador → Restricciones de aplicación: sitios web, solo el dominio de GitHub Pages de la app. Restricciones de API: solo "Cloud Firestore API".
 
 La `apiKey` de Firebase web es pública por diseño (va en el código); la protección son las reglas y la restricción de dominio.
+
+## Envío de informes a la oficina (colección `envios`)
+- En la app, pestaña Resultado → **Enviar a la oficina** (necesita señal y N° de informe definitivo). Sube el mismo `.zip` del paquete, en partes de 900 kB: `envios/<id del informe>/partes/<versión>_<k>` = `{d: bytes}`, y al final el resumen `envios/<id>` = `{n_informe, cliente, pozo, fecha, tipo, estado, tecnico (correo), tecnico_nombre, archivo, bytes, partes, version, enviado}`. Al reenviar se suben partes con versión nueva, se reemplaza el resumen (queda otra vez como "nuevo") y se borran las partes anteriores.
+- En el generador (ingeniero o admin), **Recibidos desde la app** lista los envíos. **Abrir** baja las partes, descarga el `.zip` al computador, lo carga y marca el envío `descargado` / `descargado_por`.
+- Espacio: el plan gratuito de Firestore da 1 GiB. El generador suma `bytes` de los envíos; si pasa del 70 %, borra de la nube los ya descargados, del más antiguo al más nuevo, hasta bajar del 60 %. Los descargados también se pueden borrar a mano (botón Borrar).
+- Reglas: el técnico crea y reenvía solo los suyos (`tecnico` = su correo) y no puede leer partes ni listar; ingeniero y admin listan, leen, marcan y borran. Probadas con el emulador (43 casos).
