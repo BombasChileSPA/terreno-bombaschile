@@ -881,7 +881,12 @@ function usuarioLinea(){
   const ses = BCHAcceso.sesion(); if (!ses) return null;
   const b = h("button",{class:"btn sm ghost", type:"button", text:"Cerrar sesión"});
   b.addEventListener("click", () => { if (confirm("¿Cerrar la sesión en este teléfono? Los informes guardados no se borran; para volver a entrar se necesita señal.")) BCHAcceso.salir(); });
-  return h("div",{class:"row", style:"align-items:center;justify-content:space-between;gap:8px"}, h("span",{class:"hint", text:"Conectado como " + ses.email}), b);
+  const links = [];
+  if (ses.rol === "ingeniero" || ses.rol === "admin") links.push(h("a",{href:"informe/", class:"btn sm ghost", text:"Generador de informes"}));
+  if (ses.rol === "admin") links.push(h("a",{href:"admin/", class:"btn sm ghost", text:"Administración"}));
+  return h("div",{style:"display:flex;flex-direction:column;gap:6px"},
+    h("div",{class:"row", style:"align-items:center;justify-content:space-between;gap:8px"}, h("span",{class:"hint", text:"Conectado como " + ses.email + (BCHAcceso.ROLES[ses.rol] ? " (" + BCHAcceso.ROLES[ses.rol] + ")" : "")}), b),
+    links.length ? h("div",{class:"row"}, ...links) : null);
 }
 
 /* ---------- inicio ---------- */

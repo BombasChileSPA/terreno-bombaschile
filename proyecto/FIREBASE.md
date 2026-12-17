@@ -22,23 +22,8 @@ Cada persona entra con su correo y contraseña (Firebase Authentication, API RES
 - Crear usuario: consola de Firebase → Authentication → Users → Add user (correo + contraseña inicial). Desactivar: menú ⋮ del usuario → Disable account.
 - "¿Olvidaste tu contraseña?" envía el correo estándar de Firebase para crear una nueva.
 - Configuración necesaria: Authentication → Sign-in method → **Email/Password** activado; en la clave del navegador (Google Cloud → Credenciales) permitir además **Identity Toolkit API** y **Token Service API**.
-- Reglas de Firestore con usuario conectado (reemplazan a las de abajo):
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{db}/documents {
-    match /correlativos/{anio} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
-        && request.resource.data.keys().hasOnly(['n', 'libres'])
-        && request.resource.data.n is int && request.resource.data.libres is list
-        && (resource == null || (request.resource.data.n >= resource.data.n - 1
-                                 && request.resource.data.n <= resource.data.n + 1));
-    }
-    match /{document=**} { allow read, write: if false; }
-  }
-}
-```
+- **Perfiles** (17-12-2026): Firestore `usuarios/<correo en minúsculas>` = `{rol, nombre}`. `tecnico` → app de terreno; `ingeniero` → app + generador (su `nombre` se propone como ingeniero a cargo); `admin` → todo + página de administración (`admin/`, publicada en `docs/admin/`: asignar perfiles y corregir el correlativo). Sin perfil no se entra. La cuenta (correo + contraseña) se sigue creando en la consola; el perfil se asigna en la página de administración. El primer admin se crea a mano en la consola (Firestore → colección `usuarios` → documento con el correo → campos `rol` = `admin`, `nombre`).
+- **Reglas de Firestore vigentes: `proyecto/firestore.rules`** (se pegan en la consola). Probadas con el emulador (20 casos: sin perfil no lee el contador, técnico solo ±1, admin corrige libremente, solo admin lista/edita perfiles, admin no se quita su propio perfil).
 
 ## Puesta en marcha (una vez, con la cuenta de Bombas Chile)
 1. console.firebase.google.com → Crear proyecto (plan Spark, gratis). Sin Google Analytics.

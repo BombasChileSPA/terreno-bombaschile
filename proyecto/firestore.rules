@@ -1,0 +1,38 @@
+rules_version = '2';
+// Reglas de Firestore del proyecto bombaschile-terreno (se pegan en la consola: Firestore → Reglas → Publicar).
+// Perfiles en usuarios/<correo en minúsculas> = {rol: "tecnico" | "ingeniero" | "admin", nombre}.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function miCorreo() { return request.auth.token.email.lower(); }
+    function tienePerfil() {
+      return request.auth != null && request.auth.token.email != null
+        && exists(/databases/$(db)/documents/usuarios/$(miCorreo()))
+        && get(/databases/$(db)/documents/usuarios/$(miCorreo())).data.rol in ['tecnico', 'ingeniero', 'admin'];
+    }
+    function esAdmin() {
+      return tienePerfil() && get(/databases/$(db)/documents/usuarios/$(miCorreo())).data.rol == 'admin';
+    }
+
+    match /usuarios/{email} {
+      allow get: if request.auth != null && (miCorreo() == email || esAdmin());
+      allow list: if esAdmin();
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['rol', 'nombre'])
+        && request.resource.data.rol in ['tecnico', 'ingeniero', 'admin']
+        && request.resource.data.nombre is string
+        && (email != miCorreo() || request.resource.data.rol == 'admin');   // un admin no se quita su propio perfil
+      allow delete: if esAdmin() && email != miCorreo();
+    }
+
+    match /correlativos/{anio} {
+      allow read: if tienePerfil();
+      allow create, update: if request.resource.data.keys().hasOnly(['n', 'libres'])
+        && request.resource.data.n is int && request.resource.data.libres is list
+        && (esAdmin()
+            || (tienePerfil() && (resource == null || (request.resource.data.n >= resource.data.n - 1
+                                                    && request.resource.data.n <= resource.data.n + 1))));
+    }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}

@@ -7,6 +7,7 @@ Herramientas para mejorar los informes de **puesta en marcha** e **inspección e
 | `app/` | Código fuente de la **app web de terreno** (un solo HTML, sin dependencias). |
 | `docs/` | La app ya construida, lista para **GitHub Pages**. No editar a mano: se genera con `python3 app/build.py`. |
 | `informe/` | Generador del **informe PDF**: `generar.py` (línea de comandos) y `web/` (página de oficina, se publica en `docs/informe/` con `python3 informe/web/build.py`). |
+| `admin/` | Página de **administración** (perfiles de usuario y correlativo), publicada en `docs/admin/` con `python3 admin/build.py`. |
 | `planilla/` | **Planilla Excel v2** (versión de respaldo de la app) y el script que la genera. |
 | `proyecto/` | Plan, diagnóstico, decisiones tomadas y próximos pasos. Logos de la empresa. |
 

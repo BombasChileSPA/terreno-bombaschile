@@ -68,7 +68,7 @@ table.curva td:first-child{width:28px;color:var(--muted);font-size:12px;text-ali
   <header>
     <img src="__LOGO__" alt="Bombas Chile">
     <h1>Generador de informes<small>Puesta en marcha e inspección eléctrica · desde el paquete .zip de la app de terreno</small></h1>
-    <div class="usr"><span id="usuario"></span><button class="btn sm" type="button" id="bSalir">Cerrar sesión</button></div>
+    <div class="usr"><a id="lAdmin" href="../admin/" hidden>Administración</a><span id="usuario"></span><button class="btn sm" type="button" id="bSalir">Cerrar sesión</button></div>
   </header>
 
   <div class="panel">
@@ -247,7 +247,7 @@ function filaBit(b = {f: "", a: ""}) {
 
 function datosDelPaquete(j) {
   const D = j.informe.datos || {}, g = k => (Object.prototype.hasOwnProperty.call(D, k) && D[k] != null ? String(D[k]) : "");
-  const o = {ingeniero: g("ingeniero") || localStorage.getItem("bch_ofi_ingeniero") || "", sumer_min: g("sumer_min"), horas_dia: g("horas_dia"), tarifa: g("tarifa"), obs: g("obs"),
+  const o = {ingeniero: g("ingeniero") || NOMBRE_USUARIO || localStorage.getItem("bch_ofi_ingeniero") || "", sumer_min: g("sumer_min"), horas_dia: g("horas_dia"), tarifa: g("tarifa"), obs: g("obs"),
     bitacora: (j.informe.bitacora || []).map(b => ({f: b.f || "", a: b.a || ""})), _fecha: g("fecha")};
   for (const i of CURVA) { o["curva_q" + i] = g("curva_q" + i); o["curva_h" + i] = g("curva_h" + i); }
   return o;
@@ -377,9 +377,15 @@ $("bReset").onclick = () => { if (!P) return; localStorage.removeItem(clave); ll
 /* ---------- acceso: usuario y contraseña de cada persona (app/acceso.js, Firebase Authentication) ---------- */
 const FIREBASE = __FIREBASE__;
 try { localStorage.removeItem("bch_acceso"); } catch (e) {}
-BCHAcceso.iniciar({firebase: FIREBASE, logo: "__LOGO__", titulo: "Generador de informes",
+let NOMBRE_USUARIO = "";
+BCHAcceso.iniciar({firebase: FIREBASE, logo: "__LOGO__", titulo: "Generador de informes", roles: ["ingeniero", "admin"],
   texto: "Uso interno de Bombas Chile. Ingresa con tu usuario (el mismo de la app de terreno): se pide una sola vez en este computador."})
-  .then(ses => { $("usuario").textContent = ses.email; $("app").hidden = false; });
+  .then(ses => {
+    $("usuario").textContent = ses.email + " (" + BCHAcceso.ROLES[ses.rol] + ")";
+    if (ses.nombre) { NOMBRE_USUARIO = ses.nombre; $("ingenieros").innerHTML += `<option value="${esc(ses.nombre)}">`; }
+    if (ses.rol === "admin") $("lAdmin").hidden = false;
+    $("app").hidden = false;
+  });
 $("bSalir").onclick = () => { if (confirm("¿Cerrar la sesión en este computador?")) BCHAcceso.salir(); };
 if ("serviceWorker" in navigator && location.protocol === "https:") { try { navigator.serviceWorker.register("sw.js"); } catch (e) {} }
 </script>

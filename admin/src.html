@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Administración – Bombas Chile</title>
+<link rel="icon" href="../icon-192.png">
+<meta name="theme-color" content="#003F94">
+<style>
+/* Página de administración: perfiles de usuario y correlativos. Solo perfil admin (lo exigen también las reglas de Firestore). */
+:root{--bg:#F5F4ED;--surface:#fff;--surface-2:#ECEEF3;--fg:#0C1A48;--muted:#55607A;--line:#D9DCE3;--accent:#003F94;
+  --input:#FFFBEA;--input-line:#E8D9A8;--ok:#1E7B46;--ok-bg:#DDF3E5;--warn:#8A5A00;--warn-bg:#FFF0C7;--bad:#A3222D;--bad-bg:#FBE0E2;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header img{height:30px}
+header h1{font-size:15px;margin:0}
+header .usr{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+header a{color:var(--accent);font-weight:600}
+main{max-width:980px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{font-size:14px;margin:0;letter-spacing:.04em;text-transform:uppercase}
+.hint{color:var(--muted);font-size:13px;margin:0;line-height:1.45}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-weight:600;min-height:34px}
+.btn.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.bad{color:var(--bad);border-color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:default}
+input,select{background:var(--input);border:1px solid var(--input-line);border-radius:7px;padding:6px 8px;min-height:34px;width:100%}
+table{border-collapse:collapse;width:100%}
+th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.email{font-weight:600;overflow-wrap:anywhere}
+td.acc{white-space:nowrap;text-align:right}
+.fila{display:grid;grid-template-columns:2fr 2fr 1.2fr auto;gap:8px;align-items:end}
+.f{display:flex;flex-direction:column;gap:4px}
+.f label{font-size:12.5px;font-weight:600}
+.msg{font-size:13px;border-radius:8px;padding:8px 10px}
+.msg.ok{background:var(--ok-bg);color:var(--ok)}.msg.bad{background:var(--bad-bg);color:var(--bad)}.msg.warn{background:var(--warn-bg);color:var(--warn)}
+.num{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.dato{background:var(--surface-2);border-radius:8px;padding:10px}
+.dato small{display:block;color:var(--muted);font-size:12px}
+.dato b{font-size:20px}
+.perfiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:700px){.fila,.num,.perfiles{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="app" hidden>
+<header>
+  <img src="__LOGO__" alt="Bombas Chile">
+  <h1>Administración</h1>
+  <div class="usr"><a href="../">App de terreno</a><a href="../informe/">Generador de informes</a><span id="usuario"></span><button class="btn" type="button" id="bSalir">Cerrar sesión</button></div>
+</header>
+<main>
+  <section class="card">
+    <h2>Perfiles de usuario</h2>
+    <div class="perfiles">
+      <div class="dato"><b style="font-size:14px">Técnico</b><small>App de terreno.</small></div>
+      <div class="dato"><b style="font-size:14px">Ingeniero</b><small>App de terreno y generador de informes. Su nombre sale como ingeniero a cargo.</small></div>
+      <div class="dato"><b style="font-size:14px">Administrador</b><small>Todo lo anterior, esta página y corrección de correlativos.</small></div>
+    </div>
+    <p class="hint">La cuenta (correo y contraseña) se crea en la <a href="https://console.firebase.google.com/project/bombaschile-terreno/authentication/users" target="_blank" rel="noopener">consola de Firebase → Authentication</a>. Aquí se le asigna el perfil, con el mismo correo. Quien no tenga perfil no puede entrar. Para quitarle el acceso a alguien, quítale el perfil aquí o inhabilita su cuenta en la consola.</p>
+    <div id="msgU" class="msg" hidden></div>
+    <table><thead><tr><th style="width:34%">Correo</th><th style="width:30%">Nombre (para la firma)</th><th style="width:18%">Perfil</th><th></th></tr></thead><tbody id="usuarios"><tr><td colspan="4" class="hint">Cargando…</td></tr></tbody></table>
+    <form id="fNuevo" class="fila" autocomplete="off">
+      <div class="f"><label for="nEmail">Correo</label><input id="nEmail" type="email" required></div>
+      <div class="f"><label for="nNombre">Nombre</label><input id="nNombre" placeholder="Ej.: Juan Pérez S."></div>
+      <div class="f"><label for="nRol">Perfil</label><select id="nRol"><option value="tecnico">Técnico</option><option value="ingeniero">Ingeniero</option><option value="admin">Administrador</option></select></div>
+      <button class="btn pri" type="submit">Agregar</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Correlativo de informes</h2>
+    <p class="hint">Cada informe nuevo toma el menor número libre; si no hay libres, el siguiente al último entregado. Corrige aquí si un número quedó mal (por ejemplo, un informe de prueba o uno borrado sin señal). Los cambios se aplican de inmediato a todos los teléfonos.</p>
+    <div style="display:flex;gap:8px;align-items:end;max-width:320px">
+      <div class="f" style="flex:1"><label for="anio">Año</label><input id="anio" type="number" min="2020" max="2100"></div>
+      <button class="btn" type="button" id="bCargar">Ver</button>
+    </div>
+    <div class="num">
+      <div class="dato"><small>Último número entregado</small><b id="vN">–</b></div>
+      <div class="dato"><small>Números libres (se reutilizan)</small><b id="vL" style="font-size:16px">–</b></div>
+      <div class="dato"><small>Próximo informe nuevo</small><b id="vP">–</b></div>
+    </div>
+    <form id="fCorr" class="fila" style="grid-template-columns:1fr 2fr auto" autocomplete="off">
+      <div class="f"><label for="eN">Último número entregado</label><input id="eN" type="number" min="0" required></div>
+      <div class="f"><label for="eL">Números libres (separados por coma)</label><input id="eL" placeholder="Ej.: 58, 61"></div>
+      <button class="btn pri" type="submit">Guardar cambio</button>
+    </form>
+    <div id="msgC" class="msg" hidden></div>
+  </section>
+</main>
+</div>
+
+<script>
+__ACCESO_JS__
+</script>
+<script>
+"use strict";
+const FIREBASE = __FIREBASE__;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const ROLES = BCHAcceso.ROLES;
+let YO = "";
+
+/* ---------- Firestore REST (con el token del usuario; las reglas exigen perfil admin) ---------- */
+const BASE = "https://firestore.googleapis.com/v1/projects/" + FIREBASE.projectId + "/databases/(default)/documents/";
+async function fs(metodo, ruta, cuerpo) {
+  const tk = await BCHAcceso.token();
+  if (!tk) throw new Error("Sin conexión o sesión vencida.");
+  const r = await fetch(BASE + ruta + (ruta.includes("?") ? "&" : "?") + "key=" + FIREBASE.apiKey,
+    {method: metodo, headers: {"Content-Type": "application/json", Authorization: "Bearer " + tk}, body: cuerpo ? JSON.stringify(cuerpo) : undefined});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 404) return null;
+    throw new Error(r.status === 403 ? "Firestore rechazó la operación (revisa que las reglas nuevas estén publicadas)." : ((j.error && j.error.message) || "Error " + r.status));
+  }
+  return j;
+}
+const msj = (id, t, cls) => { const m = $(id); m.textContent = t; m.className = "msg " + (cls || "ok"); m.hidden = !t; };
+
+/* ---------- usuarios ---------- */
+async function cargarUsuarios() {
+  try {
+    const j = await fs("GET", "usuarios?pageSize=300");
+    const lista = ((j && j.documents) || []).map(d => ({
+      email: decodeURIComponent(d.name.split("/").pop()),
+      nombre: (d.fields.nombre && d.fields.nombre.stringValue) || "",
+      rol: (d.fields.rol && d.fields.rol.stringValue) || ""}))
+      .sort((a, b) => (a.rol === b.rol ? a.email.localeCompare(b.email) : ["admin", "ingeniero", "tecnico"].indexOf(a.rol) - ["admin", "ingeniero", "tecnico"].indexOf(b.rol)));
+    const tb = $("usuarios");
+    tb.innerHTML = lista.length ? "" : '<tr><td colspan="4" class="hint">Sin usuarios con perfil.</td></tr>';
+    for (const u of lista) {
+      const tr = document.createElement("tr"), yo = u.email === YO;
+      tr.innerHTML = `<td class="email">${esc(u.email)}${yo ? ' <span class="hint">(tú)</span>' : ""}</td><td><input value="${esc(u.nombre)}" aria-label="Nombre"></td>
+        <td><select aria-label="Perfil" ${yo ? "disabled title='No puedes cambiar tu propio perfil'" : ""}>${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === u.rol ? "selected" : ""}>${v}</option>`).join("")}</select></td>
+        <td class="acc"><button class="btn" type="button">Guardar</button> <button class="btn bad" type="button" ${yo ? "disabled title='No puedes quitarte el acceso'" : ""}>Quitar</button></td>`;
+      const [bG, bQ] = tr.querySelectorAll("button");
+      bG.onclick = () => guardarUsuario(u.email, tr.querySelector("input").value, tr.querySelector("select").value);
+      bQ.onclick = async () => {
+        if (!confirm(`¿Quitar el perfil de ${u.email}? No podrá entrar a la app ni al generador (su cuenta sigue existiendo en Firebase).`)) return;
+        try { await fs("DELETE", "usuarios/" + encodeURIComponent(u.email)); msj("msgU", "Perfil quitado: " + u.email); cargarUsuarios(); }
+        catch (e) { msj("msgU", e.message, "bad"); }
+      };
+      tb.append(tr);
+    }
+  } catch (e) { msj("msgU", "No se pudieron cargar los usuarios: " + e.message, "bad"); }
+}
+async function guardarUsuario(email, nombre, rol) {
+  email = email.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msj("msgU", "El correo no es válido.", "bad"); return false; }
+  try {
+    await fs("PATCH", "usuarios/" + encodeURIComponent(email), {fields: {rol: {stringValue: rol}, nombre: {stringValue: nombre.trim()}}});
+    msj("msgU", `Guardado: ${email} → ${ROLES[rol]}. Si la persona ya estaba conectada, el cambio se aplica la próxima vez que abra con señal.`);
+    cargarUsuarios();
+    return true;
+  } catch (e) { msj("msgU", e.message, "bad"); return false; }
+}
+$("fNuevo").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  if (await guardarUsuario($("nEmail").value, $("nNombre").value, $("nRol").value)) { $("nEmail").value = ""; $("nNombre").value = ""; }
+});
+
+/* ---------- correlativo ---------- */
+let actual = null;
+async function cargarCorrelativo() {
+  msj("msgC", "");
+  const y = +$("anio").value;
+  try {
+    const d = await fs("GET", "correlativos/" + y);
+    const n = d ? +d.fields.n.integerValue : null;
+    const libres = d && d.fields.libres && d.fields.libres.arrayValue.values ? d.fields.libres.arrayValue.values.map(v => +v.integerValue).sort((a, b) => a - b) : [];
+    actual = {y, n, libres};
+    $("vN").textContent = n == null ? "Sin informes" : "BCH-" + y + "-" + n;
+    $("vL").textContent = libres.length ? libres.join(", ") : "Ninguno";
+    $("vP").textContent = n == null ? "Al primer informe del año" : "BCH-" + y + "-" + (libres.length ? libres[0] : n + 1);
+    $("eN").value = n == null ? "" : n;
+    $("eL").value = libres.join(", ");
+  } catch (e) { msj("msgC", "No se pudo leer el correlativo: " + e.message, "bad"); }
+}
+$("bCargar").onclick = cargarCorrelativo;
+$("fCorr").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  if (!actual) return;
+  const n = parseInt($("eN").value, 10);
+  const partes = $("eL").value.split(/[,;\s]+/).filter(x => x);
+  const libres = [...new Set(partes.map(x => parseInt(x, 10)))].sort((a, b) => a - b);
+  if (!(n >= 0) || partes.some(x => !/^\d+$/.test(x))) { msj("msgC", "Revisa los números: solo enteros positivos.", "bad"); return; }
+  if (libres.some(x => x > n)) { msj("msgC", "Un número libre no puede ser mayor que el último entregado.", "bad"); return; }
+  if (!confirm(`¿Guardar el correlativo ${actual.y}?\nÚltimo entregado: ${n}\nLibres: ${libres.join(", ") || "ninguno"}\n\nEl próximo informe nuevo será BCH-${actual.y}-${libres.length ? libres[0] : n + 1}.`)) return;
+  try {
+    await fs("PATCH", "correlativos/" + actual.y, {fields: {n: {integerValue: String(n)}, libres: {arrayValue: {values: libres.map(x => ({integerValue: String(x)}))}}}});
+    await cargarCorrelativo();
+    msj("msgC", "Correlativo actualizado.");
+  } catch (e) { msj("msgC", "No se pudo guardar: " + e.message, "bad"); }
+});
+
+/* ---------- inicio ---------- */
+BCHAcceso.iniciar({firebase: FIREBASE, logo: "__LOGO__", titulo: "Administración", roles: ["admin"],
+  texto: "Uso interno de Bombas Chile. Ingresa con tu usuario de administrador."})
+  .then(ses => {
+    YO = ses.email;
+    $("usuario").textContent = ses.email + " (Administrador)";
+    $("app").hidden = false;
+    $("anio").value = new Date().getFullYear();
+    cargarUsuarios(); cargarCorrelativo();
+  });
+$("bSalir").onclick = () => { if (confirm("¿Cerrar la sesión en este computador?")) BCHAcceso.salir(); };
+</script>
+</body>
+</html>
