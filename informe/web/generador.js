@@ -344,6 +344,7 @@ function generar(P, op = {}) {
   const cliente = d("cliente") || "–", pozo = d("pozo") || "–";
   const lugar = d("sector") || d("comuna");
   const pozoLugar = pozo + (d("sector") ? `, ${d("sector")}` : "") + (d("comuna") ? ` – ${d("comuna")}` : "");
+  const ubicacion = [d("sector"), d("comuna"), d("region")].filter(x => x).join(", ");
   const logo = op.logo || "";
 
   const V = {};
@@ -638,7 +639,7 @@ function generar(P, op = {}) {
   const hoja = planilla(d, pruebaRows, recup, logo, tipo, qf);
   const f = isoFecha(d("fecha"));
   const archivo = (f ? `${f.y}${p2(f.mo)}${p2(f.d)} - ` : "") + `${esInsp ? "INSPECCION" : "PUESTA EN MARCHA"} - ${cliente} - ${pozo}`;
-  return {cuerpo: h.join(""), hoja, meta: {pozo: pozoLugar, cliente, logo},
+  return {cuerpo: h.join(""), hoja, meta: {pozo, ubicacion, cliente, logo},
     titulo: `${titleCase(tipo)} – ${cliente} – ${pozo}`, archivo: archivo.replace(/[\\/:*?"<>|]+/g, "-").toUpperCase(),
     estado: res.estado || "", chequeos};
 }

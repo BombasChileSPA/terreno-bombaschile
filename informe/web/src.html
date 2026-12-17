@@ -198,9 +198,10 @@ function decorar(doc, meta) {
     hoja.insertAdjacentHTML("beforeend", `<div class="bch-cab">
     <div style="position:absolute;left:0;top:0;width:100%;height:3.2mm;background:${AZUL}"></div>
     <img src="${meta.logo}" style="position:absolute;left:25mm;top:7mm;height:11mm">
-    <div style="position:absolute;left:80mm;top:8.6mm;font-size:9.5pt;line-height:1.3;color:#000">
+    <div style="position:absolute;left:80mm;top:6.6mm;font-size:9.5pt;line-height:1.3;color:#000">
       <div><span style="display:inline-block;width:31mm">Nombre del Cliente</span>: ${esc(meta.cliente)}</div>
       <div><span style="display:inline-block;width:31mm">Pozo</span>: ${esc(meta.pozo)}</div>
+      <div><span style="display:inline-block;width:31mm">Ubicación</span>: ${esc(meta.ubicacion || "–")}</div>
     </div></div>
     <div class="bch-pie">
     <div style="position:absolute;left:0;right:0;top:7mm;text-align:center;font-style:italic;font-size:8pt;line-height:1.5;color:#7F7F7F">

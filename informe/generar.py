@@ -182,6 +182,7 @@ def generar(ruta, anterior=None, ingeniero=None, oficina=None):
     cliente, pozo = d("cliente") or "–", d("pozo") or "–"
     lugar = d("sector") or d("comuna")
     pozo_lugar = pozo + (f", {d('sector')}" if d("sector") else "") + (f" – {d('comuna')}" if d("comuna") else "")
+    ubicacion = ", ".join(x for x in (d("sector"), d("comuna"), d("region")) if x)
     logo = b64(os.path.join(RAIZ, "proyecto", "logo_bch_azul_1200px.png"))
 
     V = {k: n(k) for k in ("v12", "v23", "v31", "v1n", "v2n", "v3n")}
@@ -470,7 +471,7 @@ def generar(ruta, anterior=None, ingeniero=None, oficina=None):
     hoja = planilla(d, prueba_rows, recup, logo, tipo, qf)
 
     css = open(os.path.join(AQUI, "informe.css"), encoding="utf-8").read()
-    meta = json.dumps({"pozo": pozo_lugar, "cliente": cliente, "logo": logo}, ensure_ascii=False)
+    meta = json.dumps({"pozo": pozo, "ubicacion": ubicacion, "cliente": cliente, "logo": logo}, ensure_ascii=False)
     return f'''<!doctype html><html lang="es-CL"><head><meta charset="utf-8"><title>{esc(tipo.title())} – {esc(cliente)} – {esc(pozo)}</title>
 <style>{css}</style></head><body><script type="application/json" id="meta">{meta}</script>{"".join(h)}<template id="hoja">{hoja}</template></body></html>'''
 

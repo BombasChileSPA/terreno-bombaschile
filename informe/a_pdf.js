@@ -18,9 +18,10 @@ const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const header = `<div style="width:100%;font-size:10pt;-webkit-print-color-adjust:exact;position:relative;height:27mm;margin:0">
     <div style="position:absolute;left:0;top:0;width:100%;height:3.2mm;background:${AZUL}"></div>
     <img src="${meta.logo}" style="position:absolute;left:25mm;top:7mm;height:11mm">
-    <div style="position:absolute;left:80mm;top:8.6mm;font-family:Calibri,Carlito,Arial,sans-serif;font-size:9.5pt;line-height:1.3;color:#000">
+    <div style="position:absolute;left:80mm;top:6.6mm;font-family:Calibri,Carlito,Arial,sans-serif;font-size:9.5pt;line-height:1.3;color:#000">
       <div><span style="display:inline-block;width:31mm">Nombre del Cliente</span>: ${esc(meta.cliente)}</div>
       <div><span style="display:inline-block;width:31mm">Pozo</span>: ${esc(meta.pozo)}</div>
+      <div><span style="display:inline-block;width:31mm">Ubicación</span>: ${esc(meta.ubicacion || "–")}</div>
     </div></div>`;
   const footer = `<div style="width:100%;-webkit-print-color-adjust:exact;position:relative;height:26mm;margin:0;font-family:Calibri,Carlito,Arial,sans-serif">
     <div style="position:absolute;left:0;right:0;top:7mm;text-align:center;font-style:italic;font-size:8pt;line-height:1.5;color:#7F7F7F">
