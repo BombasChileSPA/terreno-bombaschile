@@ -114,10 +114,10 @@ nav.tabs .dot{position:absolute;top:6px;right:calc(50% - 18px);min-width:16px;he
 .missing-list{display:flex;flex-wrap:wrap;gap:6px}
 .missing-list button{border:1px solid var(--bad);color:var(--bad);background:var(--bad-bg);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.list-item{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.list-item{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
 .list-item:first-child{border-top:0}
-.list-item .t{flex:1;min-width:0}
-.list-item .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list-item .t{min-width:0}
+.list-item .t b{display:block;overflow-wrap:anywhere}
 .list-item .t small{color:var(--muted)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:20;max-width:90vw}
 .sample{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:13px;font-weight:600}
@@ -981,7 +981,7 @@ function renderRes(v){
   v.append(h("section",{class:"card"}, h("h2",{text:"Valores calculados"}), kv));
 
   const env = h("section",{class:"card"}, h("h2",{text:"Enviar a la oficina"}));
-  env.append(h("p",{class:"hint",text:"Al enviar el paquete el informe queda cerrado: se puede seguir corrigiendo y reenviar, pero ya no se puede borrar, porque con él se arma el PDF."}));
+  env.append(h("p",{class:"hint",text:"Al enviar el paquete el informe queda cerrado: se puede seguir corrigiendo y reenviar, y solo un administrador puede borrarlo, porque con él se arma el PDF."}));
   env.append(h("p",{class:"hint",text:"Genera un paquete .zip con los datos y las fotos, listo para mandar por WhatsApp o correo. El nombre se arma solo:"}));
   env.append(h("div",{style:"font-family:var(--mono);font-size:13px;word-break:break-word",text: nombreArchivo() + ".zip"}));
   const row = h("div",{class:"row"});
@@ -1089,15 +1089,20 @@ function renderInformes(v){
     const dup = h("button",{class:"btn sm", type:"button", text:"Usar como base"});
     dup.addEventListener("click", () => { const base = LS.get("bch_inf_" + x.id); if (!base) return; cur = nuevoInforme(base); guardar(true); toast("Nuevo informe con los datos del equipo copiados."); setTab("datos"); });
     const cerrado = x.cerrado || (LS.get("bch_inf_" + x.id) || {}).cerrado;
-    const del = cerrado ? h("span",{class:"hint", style:"align-self:center", text:"Enviado · no se borra"}) : h("button",{class:"btn sm ghost bad", type:"button", text:"Borrar"});
-    if (!cerrado) del.addEventListener("click", () => {
-      if (!del.dataset.c){ del.dataset.c = "1"; del.textContent = "¿Borrar? Toque otra vez"; setTimeout(() => { delete del.dataset.c; del.textContent = "Borrar"; }, 3000); return; }
-      const inf = LS.get("bch_inf_" + x.id); if (inf) (inf.fotos||[]).forEach(f => f.id && fotoDel(f.id));
-      if (FIREBASE && inf && !inf.n_prov && inf.datos.n_informe){ const pend = LS.get("bch_liberar") || []; pend.push(inf.datos.n_informe); LS.set("bch_liberar", pend); setTimeout(confirmarNumeros, 50); }
+    const esAdmin = ((BCHAcceso.sesion() || {}).rol === "admin");   // el administrador puede borrar también los enviados
+    const delTxt = cerrado ? "Borrar (admin)" : "Borrar";
+    const del = cerrado && !esAdmin ? h("span",{class:"hint", text:"Enviado · no se borra"}) : h("button",{class:"btn sm ghost bad", type:"button", text:delTxt});
+    if (!cerrado || esAdmin) del.addEventListener("click", () => {
+      if (!del.dataset.c){ del.dataset.c = "1"; del.textContent = "¿Borrar? Toque otra vez"; setTimeout(() => { delete del.dataset.c; del.textContent = delTxt; }, 3000); return; }
+      const inf = LS.get("bch_inf_" + x.id);
+      if (cerrado && !confirm("Este informe ya fue enviado a la oficina. ¿Borrarlo de este teléfono con sus fotos? No se puede deshacer.")) return;
+      const liberar = !cerrado || (inf && !inf.n_prov && inf.datos.n_informe && confirm("¿Liberar también el N° " + inf.datos.n_informe + " para que lo tome el próximo informe nuevo?\n\nAceptar: se libera. Cancelar: el número queda usado."));
+      if (inf) (inf.fotos||[]).forEach(f => f.id && fotoDel(f.id));
+      if (liberar && FIREBASE && inf && !inf.n_prov && inf.datos.n_informe){ const pend = LS.get("bch_liberar") || []; pend.push(inf.datos.n_informe); LS.set("bch_liberar", pend); setTimeout(confirmarNumeros, 50); }
       LS.del("bch_inf_" + x.id); guardarIndice(indice().filter(y => y.id !== x.id)); if (cur && cur.id === x.id) cur = null; actualizarHeader(); render();
     });
     const fecha = x.fecha ? x.fecha.split("-").reverse().join("-") : "sin fecha";
-    list.append(h("div",{class:"list-item"}, h("div",{class:"t"}, h("b",{text:(x.n ? x.n + " · " : "") + (x.cliente || "Sin cliente") + " · " + (x.pozo || "sin pozo")}), h("small",{text: fecha + " · " + (x.tipo === "INFORME DE INSPECCIÓN" ? "Inspección" : "Puesta en marcha")})), h("div",{class:"row", style:"justify-content:flex-end"}, abrirB, dup, del)));
+    list.append(h("div",{class:"list-item"}, h("div",{class:"t"}, h("b",{text:(x.n ? x.n + " · " : "") + (x.cliente || "Sin cliente") + " · " + (x.pozo || "sin pozo")}), h("small",{text: fecha + " · " + (x.tipo === "INFORME DE INSPECCIÓN" ? "Inspección" : "Puesta en marcha")})), h("div",{class:"row"}, abrirB, dup, del)));
   });
   v.append(list);
 }
