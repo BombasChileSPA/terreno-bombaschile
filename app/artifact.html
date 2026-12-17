@@ -71,6 +71,8 @@ textarea{min-height:96px;resize:vertical}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 @media (max-width:380px){.grid3{grid-template-columns:1fr 1fr}}
 @media (max-width:360px){.logo{height:24px}}
+body.inicio{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+body.inicio nav.tabs{display:none}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav.tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr)}
 nav.tabs button{background:none;border:0;padding:8px 2px 10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted);position:relative}
@@ -668,6 +670,7 @@ const openSecs = new Set([0]);
 function setTab(t){ tab = t; document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t ? "true" : "false")); render(); window.scrollTo(0,0); try { sessionStorage.setItem("bch_tab", t); } catch(e){} }
 function render(){
   const v = $("#view"); v.replaceChildren();
+  document.body.classList.toggle("inicio", tab === "informes" || !cur);   // en Mis informes no se muestra el menú de abajo
   if (tab === "informes") return renderInformes(v);
   if (!cur) return renderInformes(v);
   ({datos:renderDatos, prueba:renderPrueba, fotos:renderFotos, notas:renderNotas, res:renderRes})[tab](v);
