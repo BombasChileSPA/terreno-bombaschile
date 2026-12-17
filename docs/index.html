@@ -676,6 +676,7 @@ function render(){
   ({datos:renderDatos, prueba:renderPrueba, fotos:renderFotos, notas:renderNotas, res:renderRes})[tab](v);
   const sig = {datos:["prueba","Prueba"], prueba:["fotos","Fotos"], fotos:["notas","Notas"], notas:["res","Resultado"]}[tab];
   if (sig){ const b = h("button",{class:"btn pri", type:"button", style:"align-self:stretch;min-height:48px", text:"Continuar: " + sig[1] + " →"}); b.addEventListener("click", () => { guardar(true); setTab(sig[0]); }); v.append(b); }
+  if (tab === "res"){ const b = h("button",{class:"btn", type:"button", style:"align-self:stretch;min-height:48px", text:"← Volver a Mis informes"}); b.addEventListener("click", () => { guardar(true); verInformes(); }); v.append(b); }
   actualizarDots();
 }
 function actualizarHeader(){
