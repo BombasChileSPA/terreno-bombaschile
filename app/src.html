@@ -208,9 +208,12 @@ async function fsPost(path, body){
   const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 8000);
   try {
     const tk = await BCHAcceso.token(), hd = {"Content-Type":"application/json"};
-    if (tk) hd.Authorization = "Bearer " + tk;   // las reglas de Firestore exigen usuario conectado
+    if (!tk) throw new Error("sesión vencida: cierre sesión y vuelva a entrar con señal");
+    hd.Authorization = "Bearer " + tk;   // las reglas de Firestore exigen usuario con perfil
     const r = await fetch(fsBase() + path + "?key=" + FIREBASE.apiKey, {method:"POST", headers:hd, body: JSON.stringify(body), signal: ac.signal});
-    const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error((j.error && j.error.status) || r.status); e.status = r.status; throw e; } return j;
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const st = (j.error && j.error.status) || String(r.status); const e = new Error(st === "PERMISSION_DENIED" ? "permiso denegado: revise su perfil" : st); if (st === "ABORTED") e.message = "ABORTED"; e.status = r.status; throw e; }
+    return j;
   } finally { clearTimeout(t); }
 }
 async function fsTransaccion(year, cambiar){   // lee el contador, aplica cambiar(n, libres) → {n, libres, valor} y lo guarda; reintenta si otro teléfono escribió a la vez
@@ -239,22 +242,28 @@ async function liberarNumero(num){
   const y = +m[1], k = +m[2];
   await fsTransaccion(y, (n0, l0) => k === n0 ? {n:n0 - 1, libres:l0, valor:0} : {n:n0, libres: l0.includes(k) ? l0 : l0.concat(k), valor:0});
 }
-let confirmando = false;
-async function confirmarNumeros(){   // asigna número real a los provisorios y libera los números de informes borrados sin señal
-  if (!FIREBASE || confirmando || !navigator.onLine) return; confirmando = true;
-  try {
-    const pend = LS.get("bch_liberar") || [];
-    while (pend.length){ await liberarNumero(pend[0]); pend.shift(); LS.set("bch_liberar", pend); }
-    for (const x of indice()){
-      const inf = (cur && cur.id === x.id) ? cur : LS.get("bch_inf_" + x.id);
-      if (!inf || !inf.n_prov) continue;
-      inf.datos.n_informe = await pedirNumero(); delete inf.n_prov;
-      if (cur && cur.id === inf.id) guardar(true); else { LS.set("bch_inf_" + inf.id, inf); guardarIndice(indice().map(y => y.id === inf.id ? Object.assign(y, {n: inf.datos.n_informe}) : y)); }
-      toast("N° de informe asignado: " + inf.datos.n_informe);
-    }
-    if (typeof render === "function" && cur) render();
-  } catch(e){ /* sin señal o error: se reintenta después */ }
-  finally { confirmando = false; }
+let confirmandoP = null, errorNumero = "";
+function confirmarNumeros(){   // asigna número real a los provisorios y libera los números de informes borrados sin señal
+  if (!FIREBASE) return Promise.resolve();
+  if (confirmandoP) return confirmandoP;   // si ya hay una en curso, se espera esa
+  confirmandoP = (async () => {
+    await null;   // que confirmandoP quede asignada antes de que el finally la limpie
+    try {
+      const pend = LS.get("bch_liberar") || [];
+      while (pend.length){ await liberarNumero(pend[0]); pend.shift(); LS.set("bch_liberar", pend); }
+      for (const x of indice()){
+        const inf = (cur && cur.id === x.id) ? cur : LS.get("bch_inf_" + x.id);
+        if (!inf || !inf.n_prov) continue;
+        inf.datos.n_informe = await pedirNumero(); delete inf.n_prov;
+        if (cur && cur.id === inf.id) guardar(true); else { LS.set("bch_inf_" + inf.id, inf); guardarIndice(indice().map(y => y.id === inf.id ? Object.assign(y, {n: inf.datos.n_informe}) : y)); }
+        toast("N° de informe asignado: " + inf.datos.n_informe);
+      }
+      errorNumero = "";
+      if (typeof render === "function" && cur) render();
+    } catch(e){ errorNumero = e.name === "AbortError" || e.name === "TypeError" ? "" : String(e.message || e); console.warn("Correlativo:", e); }   // se reintenta después
+    finally { confirmandoP = null; }
+  })();
+  return confirmandoP;
 }
 function nuevoInforme(base){
   const inf = { id: uid(), v: 1, creado: new Date().toISOString(), actualizado: new Date().toISOString(),
@@ -419,6 +428,8 @@ function render(){
   if (tab === "informes") return renderInformes(v);
   if (!cur) return renderInformes(v);
   ({datos:renderDatos, prueba:renderPrueba, fotos:renderFotos, notas:renderNotas, res:renderRes})[tab](v);
+  const sig = {datos:["prueba","Prueba"], prueba:["fotos","Fotos"], fotos:["notas","Notas"], notas:["res","Resultado"]}[tab];
+  if (sig){ const b = h("button",{class:"btn pri", type:"button", style:"align-self:stretch;min-height:48px", text:"Continuar: " + sig[1] + " →"}); b.addEventListener("click", () => { guardar(true); setTab(sig[0]); }); v.append(b); }
   actualizarDots();
 }
 function actualizarHeader(){
@@ -435,14 +446,26 @@ function campo(c, onchange){
   const id = "f_" + c.k;
   const wrap = h("div", {class:"f", id: "w_" + c.k});
   const lab = h("label", {for:id}, c.l, h("span",{class:"req",text: req(c) ? " *" : ""}));
-  let inp; const v = D(c.k) ?? "";
+  let inp, ctrl = null; const v = D(c.k) ?? "";
   const t = c.v ? c.v[0] : null;
   if (t === "list"){
     inp = h("select", {id}); inp.append(h("option",{value:"",text:"Elegir…"}));
     (SPEC.listas[c.v[1]] || []).forEach(o => inp.append(h("option",{value:String(o),text:String(o)})));
     inp.value = String(v);
   } else if (t === "listw"){
-    inp = h("input", {id, type:"text", autocomplete:"off"}); inp.setAttribute("list", "dl_" + c.v[1]); inp.value = v;
+    // lista desplegable + "Otro (escribir)": el datalist no se abría bien en varios teléfonos y en Windows
+    const ops = (SPEC.listas[c.v[1]] || []).map(String), sv = String(v);
+    const sel = h("select", {id}); sel.append(h("option",{value:"",text:"Elegir…"}));
+    ops.forEach(o => sel.append(h("option",{value:o,text:o}))); sel.append(h("option",{value:"__otro",text:"Otro (escribir)…"}));
+    inp = h("input", {type:"text", autocomplete:"off", placeholder:"Escriba el valor", "aria-label": c.l});
+    if (sv && !ops.includes(sv)){ sel.value = "__otro"; inp.value = sv; } else { sel.value = sv; inp.value = sv; inp.hidden = true; }
+    sel.addEventListener("change", () => {
+      const otro = sel.value === "__otro"; inp.hidden = !otro;
+      inp.value = otro ? "" : sel.value;
+      inp.dispatchEvent(new Event("input")); inp.dispatchEvent(new Event("change"));
+      if (otro) inp.focus();
+    });
+    ctrl = h("div",{style:"display:flex;flex-direction:column;gap:6px;flex:1;min-width:0"}, sel, inp);
   } else if (t === "date"){ inp = h("input",{id, type:"date"}); inp.value = v; }
   else if (t === "time"){ inp = h("input",{id, type:"time"}); inp.value = v; }
   else if (t === "megohm"){ inp = h("input",{id, type:"text", inputMode:"text", autocomplete:"off", placeholder:"número o INF"}); inp.value = v; }
@@ -469,7 +492,7 @@ function campo(c, onchange){
   inp.addEventListener("input", () => { cur.datos[c.k] = inp.value; validar(); guardar(); onchange && onchange(c.k); });
   inp.addEventListener("change", () => { guardar(true); if (c.k === "arranque" || c.k === "cab_lineas"){ const y = window.scrollY; render(); window.scrollTo(0, y); } });   // cambian los obligatorios condicionales
   validar();
-  const row = c.u ? h("div",{class:"inrow"}, inp, h("span",{class:"unit",text:c.u})) : inp;
+  const row = c.u ? h("div",{class:"inrow"}, ctrl || inp, h("span",{class:"unit",text:c.u})) : (ctrl || inp);
   wrap.append(lab, row);
   if (c.h) wrap.append(h("div",{class:"help",text:c.h}));
   wrap.append(msg);
@@ -553,7 +576,6 @@ function bloqueLecturas(rows, cronoKey, conQ, titulo, nota){
     if (pz != null && n > pz) return "Nivel mayor que la profundidad del pozo";
     if (cronoKey === "crono" && ne != null && n < ne) return "Nivel sobre el estático: revisar";
     if (cronoKey === "cronoRec" && ne != null && n < ne - 0.05) return "Sobre el nivel estático: revisar";
-    if (cronoKey === "crono" && i > 1){ const p = toNum(rows[i-1].n); if (p != null && Math.abs(n - p) > 5) return "Salto mayor a 5 m: revisar"; }
     return "";
   };
   rows.forEach((r, i) => {
@@ -776,7 +798,11 @@ function exportJSON(){
 async function numeroListo(){
   if (!cur.n_prov) return true;
   await confirmarNumeros();
-  if (cur.n_prov){ toast("Se necesita señal para asignar el N° de informe antes de enviarlo."); return false; }
+  if (cur.n_prov){
+    if (!navigator.onLine || !errorNumero) toast("Sin conexión: se necesita señal para asignar el N° de informe antes de enviarlo.");
+    else toast("No se pudo asignar el N° de informe (" + errorNumero + "). Intente de nuevo; si sigue, avise al administrador.");
+    return false;
+  }
   return true;
 }
 function cerrarInforme(){ if (cur && !cur.cerrado){ cur.cerrado = new Date().toISOString(); guardar(true); toast("Informe enviado: ya no se puede borrar."); } }
@@ -901,7 +927,7 @@ async function start(){
   // al abrir el link parte en Mis informes; si solo se recarga la página, vuelve a la pestaña en que estaba
   let t0 = null; try { t0 = sessionStorage.getItem("bch_tab"); } catch(e){}
   if (["datos","prueba","fotos","notas","res"].includes(t0)) setTab(t0); else verInformes();
-  confirmarNumeros(); window.addEventListener("online", confirmarNumeros);
+  confirmarNumeros(); window.addEventListener("online", () => confirmarNumeros());
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && tab === "prueba") pedirWake(); if (document.visibilityState === "hidden") guardar(true); });
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol === "https:"){ try { navigator.serviceWorker.register("sw.js"); } catch(e){} }
 }

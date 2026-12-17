@@ -148,8 +148,8 @@ campos = [
     ("prot_nivel", "Protección por nivel", "", ("list", "lst_nivel"), "", 1),
     ("vdf", "Variador: marca y modelo", "", None, "Solo con variador de frecuencia", "vdf"),
     ("hz", "Frecuencia de operación", "Hz", ("decimal", 10, 70), "Solo con variador de frecuencia", "vdf"),
-    ("horometro", "Horómetro", "h", ("decimal", 0, 1000000), "", 1),
-    ("r_tierra", "Resistencia de puesta a tierra", "Ω", ("decimal", 0, 1000), "", 1),
+    ("horometro", "Horómetro", "h", ("decimal", 0, 1000000), "", 0),
+    ("r_tierra", "Resistencia de puesta a tierra", "Ω", ("decimal", 0, 1000), "", 0),
     (S, "6. MEDICIONES ELÉCTRICAS (en operación)"),
     ("v12", "Voltaje L1-L2", "V", ("decimal", 100, 800), "", 1),
     ("v23", "Voltaje L2-L3", "V", ("decimal", 100, 800), "", 1),
@@ -317,8 +317,7 @@ for k, t in enumerate(tiempos):
         P.cell(row=rr, column=5, value="Nivel estático (desde Datos)").font = f_small
     else:
         P.cell(row=rr, column=6, value=(f'=IF(B{rr}="","",IF(AND(prof_pozo<>"",B{rr}>prof_pozo),"Nivel mayor que el pozo",'
-                                         f'IF(AND(n_est<>"",B{rr}<n_est),"Nivel sobre el estático: revisar",' +
-                                         (f'IF(AND(B{rr-1}<>"",ABS(B{rr}-B{rr-1})>5),"Salto mayor a 5 m: revisar","")' if k>1 else '""')+')))'))
+                                         f'IF(AND(n_est<>"",B{rr}<n_est),"Nivel sobre el estático: revisar","")))'))
 P_LAST = P0 + len(tiempos) - 1
 dv = DataValidation(type="decimal", operator="between", formula1="0", formula2="1500", allow_blank=True)
 dv.error = "Ingrese un número en metros o L/s, sin unidad."; dv.showErrorMessage = True
